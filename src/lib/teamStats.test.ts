@@ -37,7 +37,6 @@ function makePokemon(id: number, name: string): PokemonInput {
     baseStatTotal: 600,
     height: 1,
     weight: 1,
-    spriteGifUrl: '',
     spritePngUrl: '',
     generationId: 1,
     pokemonTypes: [],
