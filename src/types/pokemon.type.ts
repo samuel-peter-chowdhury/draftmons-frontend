@@ -19,7 +19,6 @@ export interface PokemonInput extends BaseInput {
   height: number;
   weight: number;
   sprite?: string;
-  spriteGifUrl: string;
   spritePngUrl: string;
   generationId: number;
   pokemonTypes: PokemonTypeInput[];
@@ -43,7 +42,6 @@ export interface PokemonOutput extends BaseOutput {
   height: number;
   weight: number;
   sprite?: string;
-  spriteGifUrl: string;
   spritePngUrl: string;
   generationId: number;
 }
