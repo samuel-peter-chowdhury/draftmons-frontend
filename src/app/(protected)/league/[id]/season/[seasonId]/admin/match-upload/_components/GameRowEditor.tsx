@@ -66,6 +66,9 @@ export function GameRowEditor({
   const [overridesOpen, setOverridesOpen] = useState(false);
   const hasUnresolvedPlayer = (game.detectedPlayers ?? []).some((p) => p.teamId === null);
   const showOverrides = overridesOpen || hasUnresolvedPlayer;
+  // Submit only learns usernames from rows still showing the link that was parsed
+  // (see ManualEntryForm's learnedUsernamePlan) — the notes must say the same.
+  const parsedLinkIsCurrent = game.parsedReplayLink === game.replayLink.trim();
 
   function updateStat(key: string, patch: Partial<ManualStatDraft>) {
     onChange({
@@ -216,8 +219,12 @@ export function GameRowEditor({
                     </div>
                     <LearnUsernameNote
                       player={player}
-                      conflicting={
-                        player.teamId !== null && conflictingUsernameTeamIds.has(player.teamId)
+                      status={
+                        !parsedLinkIsCurrent
+                          ? 'stale'
+                          : player.teamId !== null && conflictingUsernameTeamIds.has(player.teamId)
+                            ? 'conflicting'
+                            : 'save'
                       }
                     />
                   </div>

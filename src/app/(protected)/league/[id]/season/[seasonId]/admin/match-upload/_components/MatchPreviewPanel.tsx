@@ -11,6 +11,7 @@ import {
   CommandList,
 } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { cn } from '@/lib/utils';
 import type {
   MatchPreviewDto,
   SeasonPokemonInput,
@@ -254,22 +255,31 @@ export function MatchPreviewPanel({
         ))}
       </div>
 
-      {/* Game preview cards */}
-      {preview.games.map((game, gameIndex) => (
-        <GamePreviewCard
-          key={game.gameNumber}
-          game={game}
-          teams={teams}
-          seasonPool={seasonPool}
-          onOverrideGame={(field, value) => onOverrideGame(gameIndex, field, value)}
-          onOverridePokemon={(statIndex, seasonPokemonId) =>
-            onOverridePokemon(gameIndex, statIndex, seasonPokemonId)
-          }
-          onOverrideStat={(statIndex, field, value) =>
-            onOverrideStat(gameIndex, statIndex, field, value)
-          }
-        />
-      ))}
+      {/* Game preview cards. While a team re-analysis is in flight its result will
+          replace this preview wholesale, so lock every field (a native disabled
+          fieldset reaches every input, select and button inside) — otherwise an
+          edit made mid-request would be silently overwritten. */}
+      <fieldset
+        disabled={disabled}
+        aria-busy={disabled}
+        className={cn('flex min-w-0 flex-col gap-6', disabled && 'opacity-60')}
+      >
+        {preview.games.map((game, gameIndex) => (
+          <GamePreviewCard
+            key={game.gameNumber}
+            game={game}
+            teams={teams}
+            seasonPool={seasonPool}
+            onOverrideGame={(field, value) => onOverrideGame(gameIndex, field, value)}
+            onOverridePokemon={(statIndex, seasonPokemonId) =>
+              onOverridePokemon(gameIndex, statIndex, seasonPokemonId)
+            }
+            onOverrideStat={(statIndex, field, value) =>
+              onOverrideStat(gameIndex, statIndex, field, value)
+            }
+          />
+        ))}
+      </fieldset>
     </div>
   );
 }

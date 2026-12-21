@@ -18,19 +18,31 @@ export function PlayerResolutionBadge({ player }: { player: PlayerPreviewDto }) 
 }
 
 /**
- * The replay name that will be saved onto the team when the result is submitted.
- * `conflicting`: other games in the same manual entry proposed a different name
- * for this team, so none will be saved.
+ * What submit will do with a manual-entry row's proposed username:
+ * - 'save': it will be saved (every parsed game agrees on it).
+ * - 'conflicting': other games proposed a different name for this team, so none is saved.
+ * - 'stale': the row's link changed after parsing, so this row is ignored until re-parsed.
  */
+export type LearnUsernameStatus = 'save' | 'conflicting' | 'stale';
+
+/** The replay name that will be saved onto the team when the result is submitted. */
 export function LearnUsernameNote({
   player,
-  conflicting = false,
+  status = 'save',
 }: {
   player: PlayerPreviewDto;
-  conflicting?: boolean;
+  status?: LearnUsernameStatus;
 }) {
   if (!player.learnUsername || !player.teamName) return null;
-  if (conflicting) {
+  if (status === 'stale') {
+    return (
+      <p className="text-xs text-warning">
+        Replay link changed — Fetch &amp; Parse again to save &quot;{player.learnUsername}&quot; as{' '}
+        {player.teamName}&apos;s Showdown username.
+      </p>
+    );
+  }
+  if (status === 'conflicting') {
     return (
       <p className="text-xs text-warning">
         Different Showdown names across games for {player.teamName} — not saving any. Set it on the
