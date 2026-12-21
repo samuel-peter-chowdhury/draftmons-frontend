@@ -10,7 +10,6 @@ import { BASE_ENDPOINTS } from '@/lib/constants';
 import {
   MatchResultSource,
   type ManualGameInput,
-  type LearnedUsernameInput,
   type ManualSubmitInputDto,
   type ManualSubmitResultDto,
   type MatchInput,
@@ -20,6 +19,7 @@ import {
 } from '@/types';
 import { ForfeitForm } from './ForfeitForm';
 import { GameRowEditor } from './GameRowEditor';
+import { planLearnedUsernames } from './learned-usernames';
 import { MatchSelector } from './MatchSelector';
 import { OverwriteDialog } from './OverwriteDialog';
 import { SuccessState } from './SuccessState';
@@ -243,6 +243,20 @@ export function ManualEntryForm({
     [leagueId, selectedMatchId],
   );
 
+  // Replay names the analyzed games proposed saving onto roster-matched /
+  // hand-picked teams — only for teams still in this match, and only from rows
+  // whose link is still the one that was parsed. A team whose games disagree on
+  // the name gets none (see planLearnedUsernames). Forfeits never parse a
+  // replay, so they send none.
+  const learnedUsernamePlan = useMemo(() => {
+    const matchTeamIds = new Set(teams.map((t) => t.teamId));
+    const parsedRows = games.filter((g) => g.parsedReplayLink === g.replayLink.trim());
+    return planLearnedUsernames(
+      parsedRows.flatMap((g) => g.detectedPlayers ?? []),
+      matchTeamIds,
+    );
+  }, [games, teams]);
+
   // ─── Validation ───────────────────────────────────────────────────────────
   const { blockers, payloadWinnerTeamId } = useMemo((): {
     blockers: string[];
@@ -362,21 +376,8 @@ export function ManualEntryForm({
       });
     }
 
-    // Replay names the analyzed games proposed saving onto roster-matched /
-    // hand-picked teams — one per team, only for teams still in this match, and
-    // only from rows whose link is still the one that was parsed. Forfeits never
-    // parse a replay, so they send none.
-    const learnedUsernames: LearnedUsernameInput[] = [];
-    if (subMode === MatchResultSource.MANUAL) {
-      const matchTeamIds = new Set(teams.map((t) => t.teamId));
-      const parsedRows = games.filter((g) => g.parsedReplayLink === g.replayLink.trim());
-      for (const player of parsedRows.flatMap((g) => g.detectedPlayers ?? [])) {
-        if (!player.learnUsername || player.teamId === null) continue;
-        if (!matchTeamIds.has(player.teamId)) continue;
-        if (learnedUsernames.some((l) => l.teamId === player.teamId)) continue;
-        learnedUsernames.push({ teamId: player.teamId, showdownUsername: player.learnUsername });
-      }
-    }
+    const learnedUsernames =
+      subMode === MatchResultSource.MANUAL ? learnedUsernamePlan.learned : [];
 
     return {
       matchId: selectedMatchId,
@@ -495,6 +496,7 @@ export function ManualEntryForm({
                   gameNumber={i + 1}
                   teams={teams}
                   poolByTeam={poolByTeam}
+                  conflictingUsernameTeamIds={learnedUsernamePlan.conflictingTeamIds}
                   canRemove={games.length > 1}
                   onChange={(patch) => patchGame(game.key, patch)}
                   onFetchParse={() =>

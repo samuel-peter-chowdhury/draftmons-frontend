@@ -4,6 +4,7 @@ export { MatchPreviewPanel } from './MatchPreviewPanel';
 export { GamePreviewCard } from './GamePreviewCard';
 export { StatOverrideRow } from './StatOverrideRow';
 export { OverwriteDialog } from './OverwriteDialog';
+export { DiscardEditsDialog } from './DiscardEditsDialog';
 export { SuccessState } from './SuccessState';
 export { ManualEntryForm } from './ManualEntryForm';
 export { ForfeitForm } from './ForfeitForm';

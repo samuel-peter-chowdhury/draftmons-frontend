@@ -17,9 +17,27 @@ export function PlayerResolutionBadge({ player }: { player: PlayerPreviewDto }) 
   return <Badge variant="secondary">{RESOLUTION_LABELS[player.resolvedBy]}</Badge>;
 }
 
-/** The replay name that will be saved onto the team when the result is submitted. */
-export function LearnUsernameNote({ player }: { player: PlayerPreviewDto }) {
+/**
+ * The replay name that will be saved onto the team when the result is submitted.
+ * `conflicting`: other games in the same manual entry proposed a different name
+ * for this team, so none will be saved.
+ */
+export function LearnUsernameNote({
+  player,
+  conflicting = false,
+}: {
+  player: PlayerPreviewDto;
+  conflicting?: boolean;
+}) {
   if (!player.learnUsername || !player.teamName) return null;
+  if (conflicting) {
+    return (
+      <p className="text-xs text-warning">
+        Different Showdown names across games for {player.teamName} — not saving any. Set it on the
+        team page.
+      </p>
+    );
+  }
   return (
     <p className="text-xs text-muted-foreground">
       Will save &quot;{player.learnUsername}&quot; as {player.teamName}&apos;s Showdown username.

@@ -27,6 +27,8 @@ interface GameRowEditorProps {
   gameNumber: number;
   teams: ManualTeamOption[];
   poolByTeam: { team: ManualTeamOption; pool: SeasonPokemonInput[] }[];
+  // Teams whose games proposed different Showdown names — none will be saved.
+  conflictingUsernameTeamIds: Set<number>;
   canRemove: boolean;
   onChange: (patch: Partial<ManualGameDraft>) => void;
   onFetchParse: () => void;
@@ -53,6 +55,7 @@ export function GameRowEditor({
   gameNumber,
   teams,
   poolByTeam,
+  conflictingUsernameTeamIds,
   canRemove,
   onChange,
   onFetchParse,
@@ -211,7 +214,12 @@ export function GameRowEditor({
                       </Select>
                       <PlayerResolutionBadge player={player} />
                     </div>
-                    <LearnUsernameNote player={player} />
+                    <LearnUsernameNote
+                      player={player}
+                      conflicting={
+                        player.teamId !== null && conflictingUsernameTeamIds.has(player.teamId)
+                      }
+                    />
                   </div>
                 ))}
                 <p className="text-xs text-muted-foreground">

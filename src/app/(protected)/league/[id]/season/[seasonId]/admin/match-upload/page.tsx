@@ -8,6 +8,7 @@ import {
   UnresolvedBanner,
   MatchPreviewPanel,
   OverwriteDialog,
+  DiscardEditsDialog,
   SuccessState,
   ManualEntryForm,
 } from './_components';
@@ -248,6 +249,7 @@ function ReviewPanel({
   workingPreview,
   setWorkingPreview,
   setPreview,
+  preview,
   pool,
   pageState,
   setPageState,
@@ -285,11 +287,13 @@ function ReviewPanel({
   setPlayerOverrides: React.Dispatch<React.SetStateAction<Record<number, number>>>;
 }) {
   // ─── Override handlers ──────────────────────────────────────────────────
-  // Direct team pick for an unresolved player. Unlike the other overrides below
-  // (which patch workingPreview locally), this re-calls /analyze on the server:
-  // picking a team changes which match should be looked up and which draft pool
-  // Pokémon/stats resolve against, so those stages must be recomputed server-side
-  // rather than duplicated here. Re-runs with ALL accumulated overrides so far.
+  // Direct team pick — for an unresolved player, or to correct a ROSTER guess on
+  // a resolved one. Unlike the other overrides below (which patch workingPreview
+  // locally), this re-calls /analyze on the server: picking a team changes which
+  // match should be looked up and which draft pool Pokémon/stats resolve against,
+  // so those stages must be recomputed server-side rather than duplicated here.
+  // Re-runs with ALL accumulated overrides so far, and replaces workingPreview
+  // wholesale — so onOverrideTeam confirms first when there are local edits.
   const reanalyzeMutation = useMutation((overrides: Record<number, number>) => {
     const payload = Object.entries(overrides).map(([playerIndex, teamId]) => ({
       playerIndex: Number(playerIndex),
@@ -298,7 +302,26 @@ function ReviewPanel({
     return MatchUploadApi.analyze(leagueId, { seasonId, replayUrls, playerOverrides: payload });
   });
 
-  async function onOverrideTeam(playerIndex: number, teamId: number) {
+  // Re-analysis replaces workingPreview wholesale, so if the moderator has edited
+  // it since the last server result, confirm before throwing those edits away.
+  const hasLocalEdits = useMemo(
+    () => JSON.stringify(workingPreview) !== JSON.stringify(preview),
+    [workingPreview, preview],
+  );
+  const [pendingTeamOverride, setPendingTeamOverride] = useState<{
+    playerIndex: number;
+    teamId: number;
+  } | null>(null);
+
+  function onOverrideTeam(playerIndex: number, teamId: number) {
+    if (hasLocalEdits) {
+      setPendingTeamOverride({ playerIndex, teamId });
+      return;
+    }
+    void applyTeamOverride(playerIndex, teamId);
+  }
+
+  async function applyTeamOverride(playerIndex: number, teamId: number) {
     const nextOverrides = { ...playerOverrides, [playerIndex]: teamId };
     try {
       const result = await reanalyzeMutation.mutate(nextOverrides);
@@ -568,6 +591,18 @@ function ReviewPanel({
           onSubmit={() => handleSubmit(false)}
         />
       </div>
+
+      <DiscardEditsDialog
+        open={pendingTeamOverride !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingTeamOverride(null);
+        }}
+        onConfirm={() => {
+          const pending = pendingTeamOverride;
+          setPendingTeamOverride(null);
+          if (pending) void applyTeamOverride(pending.playerIndex, pending.teamId);
+        }}
+      />
 
       <OverwriteDialog
         open={overwriteDialogOpen}
