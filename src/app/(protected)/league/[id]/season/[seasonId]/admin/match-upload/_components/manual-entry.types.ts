@@ -33,6 +33,9 @@ export interface ManualGameDraft {
   // The replay's two players as detected by the parser, or null if this row has
   // never been parsed. Drives the player-override affordance.
   detectedPlayers: PlayerPreviewDto[] | null;
+  // The replay link detectedPlayers were parsed from. If the moderator edits the
+  // link without re-parsing, those players no longer describe this row.
+  parsedReplayLink: string | null;
   // playerIndex → teamId, accumulated across re-analyses of this row.
   playerOverrides: Record<number, number>;
 }

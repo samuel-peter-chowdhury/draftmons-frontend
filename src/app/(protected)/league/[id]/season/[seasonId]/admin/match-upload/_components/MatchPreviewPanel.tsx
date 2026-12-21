@@ -11,14 +11,17 @@ import {
   CommandList,
 } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { cn } from '@/lib/utils';
 import type {
   MatchPreviewDto,
   SeasonPokemonInput,
   PreviewErrorDto,
   PlayerPreviewDto,
+  TeamCandidate,
 } from '@/types';
-import { PreviewErrorCode } from '@/types';
+import { PlayerResolution, PreviewErrorCode } from '@/types';
 import { GamePreviewCard } from './GamePreviewCard';
+import { LearnUsernameNote, PlayerResolutionBadge } from './PlayerResolutionInfo';
 
 interface Team {
   teamId: number;
@@ -125,23 +128,36 @@ function PlayerSlot({
 }) {
   const displayName = player.userDisplayName ?? player.rawShowdownName;
 
+  const toItems = (candidates: TeamCandidate[]) =>
+    candidates.map((c) => ({
+      value: c.teamId,
+      label: c.userDisplayName
+        ? `${c.teamName} — ${c.userDisplayName}`
+        : `${c.teamName} — Unclaimed`,
+    }));
+
   const teamCandidates = unresolvedError?.candidates
-    ? (
-        unresolvedError.candidates as {
-          teamId: number;
-          teamName: string;
-          userId: number | null;
-          userDisplayName: string | null;
-        }[]
-      ).map((c) => ({
-        value: c.teamId,
-        label: c.userDisplayName ? `${c.teamName} — ${c.userDisplayName}` : `${c.teamName} — Unclaimed`,
-      }))
+    ? toItems(unresolvedError.candidates as TeamCandidate[])
     : [];
 
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-sm font-medium">{displayName}</span>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-medium">{displayName}</span>
+        <PlayerResolutionBadge player={player} />
+      </div>
+      <LearnUsernameNote player={player} />
+      {player.resolvedBy === PlayerResolution.ROSTER && (
+        <div>
+          <CandidateCombobox
+            placeholder="Change team…"
+            emptyText="No candidate teams."
+            items={toItems(player.teamCandidates ?? [])}
+            disabled={disabled}
+            onSelect={(teamId) => onOverrideTeam(playerIndex, teamId)}
+          />
+        </div>
+      )}
       {player.teamId === null && (
         <div className="flex items-center gap-2">
           <Badge variant="destructive">Team unresolved</Badge>
@@ -239,22 +255,31 @@ export function MatchPreviewPanel({
         ))}
       </div>
 
-      {/* Game preview cards */}
-      {preview.games.map((game, gameIndex) => (
-        <GamePreviewCard
-          key={game.gameNumber}
-          game={game}
-          teams={teams}
-          seasonPool={seasonPool}
-          onOverrideGame={(field, value) => onOverrideGame(gameIndex, field, value)}
-          onOverridePokemon={(statIndex, seasonPokemonId) =>
-            onOverridePokemon(gameIndex, statIndex, seasonPokemonId)
-          }
-          onOverrideStat={(statIndex, field, value) =>
-            onOverrideStat(gameIndex, statIndex, field, value)
-          }
-        />
-      ))}
+      {/* Game preview cards. While a team re-analysis is in flight its result will
+          replace this preview wholesale, so lock every field (a native disabled
+          fieldset reaches every input, select and button inside) — otherwise an
+          edit made mid-request would be silently overwritten. */}
+      <fieldset
+        disabled={disabled}
+        aria-busy={disabled}
+        className={cn('flex min-w-0 flex-col gap-6', disabled && 'opacity-60')}
+      >
+        {preview.games.map((game, gameIndex) => (
+          <GamePreviewCard
+            key={game.gameNumber}
+            game={game}
+            teams={teams}
+            seasonPool={seasonPool}
+            onOverrideGame={(field, value) => onOverrideGame(gameIndex, field, value)}
+            onOverridePokemon={(statIndex, seasonPokemonId) =>
+              onOverridePokemon(gameIndex, statIndex, seasonPokemonId)
+            }
+            onOverrideStat={(statIndex, field, value) =>
+              onOverrideStat(gameIndex, statIndex, field, value)
+            }
+          />
+        ))}
+      </fieldset>
     </div>
   );
 }

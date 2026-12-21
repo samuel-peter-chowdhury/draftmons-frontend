@@ -20,12 +20,15 @@ import { cn } from '@/lib/utils';
 import type { SeasonPokemonInput } from '@/types';
 import { StatRowEditor } from './StatRowEditor';
 import type { ManualGameDraft, ManualStatDraft, ManualTeamOption } from './manual-entry.types';
+import { LearnUsernameNote, PlayerResolutionBadge } from './PlayerResolutionInfo';
 
 interface GameRowEditorProps {
   game: ManualGameDraft;
   gameNumber: number;
   teams: ManualTeamOption[];
   poolByTeam: { team: ManualTeamOption; pool: SeasonPokemonInput[] }[];
+  // Teams whose games proposed different Showdown names — none will be saved.
+  conflictingUsernameTeamIds: Set<number>;
   canRemove: boolean;
   onChange: (patch: Partial<ManualGameDraft>) => void;
   onFetchParse: () => void;
@@ -52,6 +55,7 @@ export function GameRowEditor({
   gameNumber,
   teams,
   poolByTeam,
+  conflictingUsernameTeamIds,
   canRemove,
   onChange,
   onFetchParse,
@@ -62,6 +66,9 @@ export function GameRowEditor({
   const [overridesOpen, setOverridesOpen] = useState(false);
   const hasUnresolvedPlayer = (game.detectedPlayers ?? []).some((p) => p.teamId === null);
   const showOverrides = overridesOpen || hasUnresolvedPlayer;
+  // Submit only learns usernames from rows still showing the link that was parsed
+  // (see ManualEntryForm's learnedUsernamePlan) — the notes must say the same.
+  const parsedLinkIsCurrent = game.parsedReplayLink === game.replayLink.trim();
 
   function updateStat(key: string, patch: Partial<ManualStatDraft>) {
     onChange({
@@ -187,26 +194,39 @@ export function GameRowEditor({
             {showOverrides && (
               <div className="flex flex-col gap-2 border-t border-border p-3">
                 {game.detectedPlayers.map((player, playerIndex) => (
-                  <div key={playerIndex} className="flex flex-wrap items-center gap-2">
-                    <span className="min-w-40 text-sm">{player.rawShowdownName}</span>
-                    <Select
-                      value={player.teamId !== null ? String(player.teamId) : ''}
-                      className={cn('w-48', player.teamId === null && 'ring-1 ring-destructive')}
-                      disabled={game.analyzing}
-                      onChange={(e) =>
-                        e.target.value !== '' &&
-                        onOverridePlayer(playerIndex, Number(e.target.value))
-                      }
-                    >
-                      <option value="" disabled>
-                        Select team
-                      </option>
-                      {teams.map((t) => (
-                        <option key={t.teamId} value={String(t.teamId)}>
-                          {t.teamName}
+                  <div key={playerIndex} className="flex flex-col gap-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="min-w-40 text-sm">{player.rawShowdownName}</span>
+                      <Select
+                        value={player.teamId !== null ? String(player.teamId) : ''}
+                        className={cn('w-48', player.teamId === null && 'ring-1 ring-destructive')}
+                        disabled={game.analyzing}
+                        onChange={(e) =>
+                          e.target.value !== '' &&
+                          onOverridePlayer(playerIndex, Number(e.target.value))
+                        }
+                      >
+                        <option value="" disabled>
+                          Select team
                         </option>
-                      ))}
-                    </Select>
+                        {teams.map((t) => (
+                          <option key={t.teamId} value={String(t.teamId)}>
+                            {t.teamName}
+                          </option>
+                        ))}
+                      </Select>
+                      <PlayerResolutionBadge player={player} />
+                    </div>
+                    <LearnUsernameNote
+                      player={player}
+                      status={
+                        !parsedLinkIsCurrent
+                          ? 'stale'
+                          : player.teamId !== null && conflictingUsernameTeamIds.has(player.teamId)
+                            ? 'conflicting'
+                            : 'save'
+                      }
+                    />
                   </div>
                 ))}
                 <p className="text-xs text-muted-foreground">

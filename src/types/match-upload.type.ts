@@ -28,12 +28,23 @@ export interface PreviewErrorDto {
   candidates?: unknown[];
 }
 
+// Mirror of backend PlayerResolution — how a replay player was tied to a team.
+export enum PlayerResolution {
+  OWNER_USERNAME = 'OWNER_USERNAME',
+  TEAM_USERNAME = 'TEAM_USERNAME',
+  ROSTER = 'ROSTER',
+  OVERRIDE = 'OVERRIDE',
+}
+
 export interface PlayerPreviewDto {
   rawShowdownName: string;
   userId: number | null;
   userDisplayName: string | null;
   teamId: number | null;
   teamName: string | null;
+  resolvedBy: PlayerResolution | null; // null when unresolved
+  learnUsername: string | null; // replay name submit will save as the team's Showdown username
+  teamCandidates: TeamCandidate[] | null; // only when resolvedBy === ROSTER
 }
 
 // A moderator's direct team pick for an unresolved player, sent back to
@@ -46,7 +57,7 @@ export interface PlayerOverrideInput {
 }
 
 // Candidate shape for PLAYER_UNRESOLVED errors — every remaining season
-// roster team (owned or unassigned).
+// roster team (owned or unassigned) — and for a ROSTER player's teamCandidates.
 export interface TeamCandidate {
   teamId: number;
   teamName: string;
@@ -105,11 +116,19 @@ export interface SubmitGameInput {
   stats: SubmitStatInput[];
 }
 
+// A replay name to save as a team's Showdown username (from players[].learnUsername).
+// The backend re-validates and silently skips anything it won't write.
+export interface LearnedUsernameInput {
+  teamId: number;
+  showdownUsername: string;
+}
+
 export interface SubmitInputDto {
   seasonId: number;
   matchId: number;
   confirmOverwrite: boolean;
   games: SubmitGameInput[];
+  learnedUsernames?: LearnedUsernameInput[];
 }
 
 // Result type for /submit 201 response
@@ -169,6 +188,7 @@ export interface ManualSubmitInputDto {
   winningTeamId: number;
   losingTeamId: number;
   games: ManualGameInput[];
+  learnedUsernames?: LearnedUsernameInput[];
 }
 
 // Result type for /submit-manual 201 response
