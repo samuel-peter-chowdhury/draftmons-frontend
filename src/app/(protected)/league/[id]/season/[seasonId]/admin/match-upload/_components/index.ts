@@ -11,3 +11,4 @@ export { GameRowEditor } from './GameRowEditor';
 export { StatRowEditor } from './StatRowEditor';
 export { MatchSelector } from './MatchSelector';
 export type * from './manual-entry.types';
+export { PlayerResolutionBadge, LearnUsernameNote } from './PlayerResolutionInfo';

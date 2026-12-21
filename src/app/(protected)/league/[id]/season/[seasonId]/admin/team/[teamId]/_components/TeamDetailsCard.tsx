@@ -33,15 +33,18 @@ export function TeamDetailsCard({
 }: TeamDetailsCardProps) {
   const [name, setName] = useState(team.name);
   const [userId, setUserId] = useState(team.userId ?? 0);
+  const [showdownUsername, setShowdownUsername] = useState(team.showdownUsername ?? '');
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
   useEffect(() => {
     setName(team.name);
     setUserId(team.userId ?? 0);
-  }, [team.id, team.name, team.userId]);
+    setShowdownUsername(team.showdownUsername ?? '');
+  }, [team.id, team.name, team.userId, team.showdownUsername]);
 
   const saveMutation = useMutation(
-    (data: { name: string; userId: number | null }) => LeagueApi.updateTeam(leagueId, teamId, data),
+    (data: { name: string; userId: number | null; showdownUsername: string | null }) =>
+      LeagueApi.updateTeam(leagueId, teamId, data),
     { onSuccess: () => onSaved() },
   );
 
@@ -59,7 +62,11 @@ export function TeamDetailsCard({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    await saveMutation.mutate({ name, userId: userId || null });
+    await saveMutation.mutate({
+      name,
+      userId: userId || null,
+      showdownUsername: showdownUsername.trim() || null,
+    });
   };
 
   const selectedOwner = leagueUsers.find((lu) => lu.userId === userId)?.user;
@@ -121,6 +128,22 @@ export function TeamDetailsCard({
                 {selectedOwner.showdownUsername && ` · Showdown: ${selectedOwner.showdownUsername}`}
               </div>
             )}
+          </div>
+
+          <div>
+            <Label htmlFor="team-detail-showdown">Showdown username</Label>
+            <Input
+              id="team-detail-showdown"
+              value={showdownUsername}
+              onChange={(e) => setShowdownUsername(e.target.value)}
+              maxLength={18}
+              disabled={saveMutation.loading}
+            />
+            <div className="mt-1 text-xs text-muted-foreground">
+              {selectedOwner?.showdownUsername?.trim()
+                ? `Owner's Showdown username "${selectedOwner.showdownUsername}" takes precedence.`
+                : 'Used to match this team in replay uploads.'}
+            </div>
           </div>
 
           <div className="flex items-center justify-between">

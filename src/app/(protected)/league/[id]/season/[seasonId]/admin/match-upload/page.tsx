@@ -480,7 +480,13 @@ function ReviewPanel({
 
   // ─── Build submit payload ─────────────────────────────────────────────────
   function buildSubmitPayload(confirmOverwrite: boolean): SubmitInputDto {
+    // Replay names the preview proposed saving onto roster-matched / hand-picked teams.
+    const learnedUsernames = workingPreview.players
+      .filter((p) => p.learnUsername && p.teamId !== null)
+      .map((p) => ({ teamId: p.teamId!, showdownUsername: p.learnUsername! }));
+
     return {
+      ...(learnedUsernames.length > 0 && { learnedUsernames }),
       seasonId,
       matchId: workingPreview.matchId!,
       confirmOverwrite,

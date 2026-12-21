@@ -20,6 +20,7 @@ import { cn } from '@/lib/utils';
 import type { SeasonPokemonInput } from '@/types';
 import { StatRowEditor } from './StatRowEditor';
 import type { ManualGameDraft, ManualStatDraft, ManualTeamOption } from './manual-entry.types';
+import { LearnUsernameNote, PlayerResolutionBadge } from './PlayerResolutionInfo';
 
 interface GameRowEditorProps {
   game: ManualGameDraft;
@@ -187,26 +188,30 @@ export function GameRowEditor({
             {showOverrides && (
               <div className="flex flex-col gap-2 border-t border-border p-3">
                 {game.detectedPlayers.map((player, playerIndex) => (
-                  <div key={playerIndex} className="flex flex-wrap items-center gap-2">
-                    <span className="min-w-40 text-sm">{player.rawShowdownName}</span>
-                    <Select
-                      value={player.teamId !== null ? String(player.teamId) : ''}
-                      className={cn('w-48', player.teamId === null && 'ring-1 ring-destructive')}
-                      disabled={game.analyzing}
-                      onChange={(e) =>
-                        e.target.value !== '' &&
-                        onOverridePlayer(playerIndex, Number(e.target.value))
-                      }
-                    >
-                      <option value="" disabled>
-                        Select team
-                      </option>
-                      {teams.map((t) => (
-                        <option key={t.teamId} value={String(t.teamId)}>
-                          {t.teamName}
+                  <div key={playerIndex} className="flex flex-col gap-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="min-w-40 text-sm">{player.rawShowdownName}</span>
+                      <Select
+                        value={player.teamId !== null ? String(player.teamId) : ''}
+                        className={cn('w-48', player.teamId === null && 'ring-1 ring-destructive')}
+                        disabled={game.analyzing}
+                        onChange={(e) =>
+                          e.target.value !== '' &&
+                          onOverridePlayer(playerIndex, Number(e.target.value))
+                        }
+                      >
+                        <option value="" disabled>
+                          Select team
                         </option>
-                      ))}
-                    </Select>
+                        {teams.map((t) => (
+                          <option key={t.teamId} value={String(t.teamId)}>
+                            {t.teamName}
+                          </option>
+                        ))}
+                      </Select>
+                      <PlayerResolutionBadge player={player} />
+                    </div>
+                    <LearnUsernameNote player={player} />
                   </div>
                 ))}
                 <p className="text-xs text-muted-foreground">

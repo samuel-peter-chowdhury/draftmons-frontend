@@ -11,6 +11,7 @@ export interface TeamInput extends BaseInput {
   userId: number | null;
   skillLevel?: number | null;
   logoUrl?: string | null;
+  showdownUsername?: string | null;
   season?: SeasonInput;
   user?: UserInput;
   seasonPokemonTeams?: SeasonPokemonTeamInput[];
@@ -27,4 +28,5 @@ export interface TeamOutput extends BaseOutput {
   userId: number | null;
   skillLevel?: number | null;
   logoUrl?: string | null;
+  showdownUsername?: string | null;
 }

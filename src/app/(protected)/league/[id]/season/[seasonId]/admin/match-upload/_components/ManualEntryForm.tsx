@@ -10,6 +10,7 @@ import { BASE_ENDPOINTS } from '@/lib/constants';
 import {
   MatchResultSource,
   type ManualGameInput,
+  type LearnedUsernameInput,
   type ManualSubmitInputDto,
   type ManualSubmitResultDto,
   type MatchInput,
@@ -74,6 +75,7 @@ function emptyGameDraft(): ManualGameDraft {
     analyzing: false,
     analysisError: null,
     detectedPlayers: null,
+    parsedReplayLink: null,
     playerOverrides: {},
   };
 }
@@ -204,6 +206,7 @@ export function ManualEntryForm({
             analyzing: false,
             analysisError: errorText ?? 'Could not parse that replay.',
             detectedPlayers: preview.players.length > 0 ? preview.players : null,
+            parsedReplayLink: replayUrl,
             playerOverrides: overrides,
           });
           return;
@@ -222,6 +225,7 @@ export function ManualEntryForm({
           analyzing: false,
           analysisError: errorText,
           detectedPlayers: preview.players,
+          parsedReplayLink: replayUrl,
           playerOverrides: overrides,
           winningTeamId: preview.game.winnerTeamId,
           differential: preview.game.differential !== null ? String(preview.game.differential) : '',
@@ -358,6 +362,22 @@ export function ManualEntryForm({
       });
     }
 
+    // Replay names the analyzed games proposed saving onto roster-matched /
+    // hand-picked teams — one per team, only for teams still in this match, and
+    // only from rows whose link is still the one that was parsed. Forfeits never
+    // parse a replay, so they send none.
+    const learnedUsernames: LearnedUsernameInput[] = [];
+    if (subMode === MatchResultSource.MANUAL) {
+      const matchTeamIds = new Set(teams.map((t) => t.teamId));
+      const parsedRows = games.filter((g) => g.parsedReplayLink === g.replayLink.trim());
+      for (const player of parsedRows.flatMap((g) => g.detectedPlayers ?? [])) {
+        if (!player.learnUsername || player.teamId === null) continue;
+        if (!matchTeamIds.has(player.teamId)) continue;
+        if (learnedUsernames.some((l) => l.teamId === player.teamId)) continue;
+        learnedUsernames.push({ teamId: player.teamId, showdownUsername: player.learnUsername });
+      }
+    }
+
     return {
       matchId: selectedMatchId,
       resultSource: subMode,
@@ -365,6 +385,7 @@ export function ManualEntryForm({
       winningTeamId: payloadWinnerTeamId,
       losingTeamId,
       games: payloadGames,
+      ...(learnedUsernames.length > 0 && { learnedUsernames }),
     };
   }
 
