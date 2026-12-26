@@ -114,7 +114,10 @@ describe('getCaptainPrice', () => {
   it('custom price wins in any mode', () => {
     for (const mode of ['NONE', 'MULTIPLIER', 'FLAT_ADD'] as const) {
       expect(
-        getCaptainPrice(season({ teraCostMode: mode, teraCostValue: 2 }), sp('A', 9, 'DEFAULT', 16)),
+        getCaptainPrice(
+          season({ teraCostMode: mode, teraCostValue: 2 }),
+          sp('A', 9, 'DEFAULT', 16),
+        ),
       ).toBe(16);
     }
   });

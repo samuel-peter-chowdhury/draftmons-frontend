@@ -1,4 +1,4 @@
-import { POKEMON_TYPE_ORDER } from './pokemon';
+import { POKEMON_TYPE_ORDER } from '@/lib/pokemon';
 
 /**
  * Pure Terastallization (Tera Captain) rules for display and pricing. The

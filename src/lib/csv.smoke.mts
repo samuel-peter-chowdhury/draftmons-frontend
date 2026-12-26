@@ -151,7 +151,12 @@ type FixtureSeasonPokemon = {
 const fixture: FixtureSeasonPokemon[] = [
   { pointValue: 0, pokemon: { name: 'Metapod' } },
   { pointValue: 3, teraEligibility: 'ALLOWED', teraPointValue: 5, pokemon: { name: 'Charizard' } },
-  { pointValue: 3, teraEligibility: 'DEFAULT', teraPointValue: null, pokemon: { name: 'Blastoise' } },
+  {
+    pointValue: 3,
+    teraEligibility: 'DEFAULT',
+    teraPointValue: null,
+    pokemon: { name: 'Blastoise' },
+  },
   { pointValue: 1, pokemon: { name: 'Pidgey, the Bird' } },
 ];
 

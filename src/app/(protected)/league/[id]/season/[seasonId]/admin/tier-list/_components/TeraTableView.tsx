@@ -207,9 +207,7 @@ function TeraRow({ sp, season, onSave }: TeraRowProps) {
       <TableCell>
         <Select
           value={sp.teraEligibility ?? TeraEligibility.DEFAULT}
-          onChange={(e) =>
-            onSave(sp, { teraEligibility: e.target.value as TeraEligibility })
-          }
+          onChange={(e) => onSave(sp, { teraEligibility: e.target.value as TeraEligibility })}
           className="h-8 w-32 py-0 text-xs"
           aria-label={`Tera eligibility override for ${pokemon.name}`}
         >

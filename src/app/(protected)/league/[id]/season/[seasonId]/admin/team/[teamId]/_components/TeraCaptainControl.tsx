@@ -135,12 +135,14 @@ export function TeraCaptainControl({
     }
   };
 
+  const checkboxId = `tera-captain-${row.id}`;
   const checkbox = (
     <Checkbox
-      id={`tera-captain-${row.id}`}
+      id={checkboxId}
       checked={isCaptain || pickerOpen}
       onCheckedChange={(checked) => handleToggle(checked === true)}
-      disabled={!!disabledReason || mutation.loading}
+      // A forced-type pokemon waits for the type list, so it never opens the free picker.
+      disabled={!!disabledReason || mutation.loading || (!isCaptain && !!forcedName && !forcedType)}
       aria-label={`Tera Captain: ${pokemonName}`}
     />
   );
@@ -159,7 +161,7 @@ export function TeraCaptainControl({
         ) : (
           checkbox
         )}
-        <label htmlFor={`tera-captain-${row.id}`} className="text-[11px] text-muted-foreground">
+        <label htmlFor={checkboxId} className="text-[11px] text-muted-foreground">
           Tera Captain
         </label>
         {mutation.loading && <Spinner size={12} />}
@@ -199,7 +201,16 @@ export function TeraCaptainControl({
             {isCaptain && <TeraTypeChips types={row.teraTypes} className="justify-center" />}
           </button>
         </PopoverTrigger>
-        <PopoverContent className="w-72 space-y-3 p-3">
+        <PopoverContent
+          className="w-72 space-y-3 p-3"
+          // The checkbox sits outside the popover: without this, pressing it
+          // dismisses the picker first and the click then re-ticks and reopens it.
+          onInteractOutside={(e) => {
+            if (e.target instanceof Element && e.target.closest(`#${checkboxId}`)) {
+              e.preventDefault();
+            }
+          }}
+        >
           <div className="text-sm font-semibold capitalize">Tera types — {pokemonName}</div>
           {forcedType ? (
             <p className="text-xs text-muted-foreground">
@@ -214,7 +225,9 @@ export function TeraCaptainControl({
           )}
           <div className="flex flex-wrap gap-1.5">
             {types.map((type) => {
-              const isSelected = forcedType ? type.id === forcedType.id : selected.includes(type.id);
+              const isSelected = forcedType
+                ? type.id === forcedType.id
+                : selected.includes(type.id);
               const isBanned = bannedIds.has(type.id);
               // Banned types can't be newly picked, but a held one can be deselected.
               const locked =
@@ -244,9 +257,7 @@ export function TeraCaptainControl({
               );
             })}
           </div>
-          {mutation.error && (
-            <ErrorAlert title="Tera Captain not saved" message={mutation.error} />
-          )}
+          {mutation.error && <ErrorAlert title="Tera Captain not saved" message={mutation.error} />}
           <div className="flex justify-end gap-2">
             <Button
               type="button"

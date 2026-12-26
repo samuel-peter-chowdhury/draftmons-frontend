@@ -163,7 +163,9 @@ export function validateCsvStructure(rows: string[][]): CsvTierRow[] | { error: 
       };
     }
     const missing = (['name', 'pointValue'] as const).filter((c) => !mapped.includes(c));
-    return { error: `CSV is missing the required column${missing.length === 1 ? '' : 's'}: ${missing.join(', ')}.` };
+    return {
+      error: `CSV is missing the required column${missing.length === 1 ? '' : 's'}: ${missing.join(', ')}.`,
+    };
   }
 
   for (let i = 0; i < dataRows.length; i++) {

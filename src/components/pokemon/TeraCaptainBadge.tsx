@@ -13,10 +13,17 @@ interface TeraCaptainBadgeProps {
 }
 
 /** Small "Tera" marker shown next to a tera captain (or a tera-eligible pokemon). */
-export function TeraCaptainBadge({ value, className, title = 'Tera Captain' }: TeraCaptainBadgeProps) {
+export function TeraCaptainBadge({
+  value,
+  className,
+  title = 'Tera Captain',
+}: TeraCaptainBadgeProps) {
   return (
     <span
-      className={cn('inline-flex items-center gap-0.5 text-xs font-semibold text-sky-300', className)}
+      className={cn(
+        'inline-flex items-center gap-0.5 text-xs font-semibold text-sky-300',
+        className,
+      )}
       title={title}
       aria-label={value !== undefined ? `${title}: ${value}` : title}
     >
