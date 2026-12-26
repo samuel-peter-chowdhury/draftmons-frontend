@@ -26,8 +26,14 @@ import type { SpeedTierPokemon } from './constants';
  * The name column needs an explicit floor: `truncate` zeroes its min-content
  * width, so a bare `1fr` collapses to nothing when the row outgrows the space
  * available (as it does at narrow widths, where the container scrolls).
+ *
+ * Below `sm` the name column is dropped (its cells are `hidden sm:block`, and a
+ * `display: none` grid item takes no track): the sprite already identifies the
+ * Pokemon, and two columns share a phone's width. Both templates are complete
+ * class literals so Tailwind's JIT sees them.
  */
-const GRID_COLS = '48px minmax(100px, 1fr) 60px 60px 60px 60px 60px';
+const GRID_COLS =
+  'grid-cols-[48px_60px_60px_60px_60px_60px] sm:grid-cols-[48px_minmax(100px,1fr)_60px_60px_60px_60px_60px]';
 
 /**
  * Header for the one adjustable tier column. Opens the shared speed settings,
@@ -119,15 +125,21 @@ export const SpeedTierColumn = memo(function SpeedTierColumn({
 
   return (
     <div className="flex-1 overflow-x-auto">
-      <h3 className="mb-3 text-sm font-semibold">{teamName}</h3>
+      {/* Below `sm` both sides' headings are always two lines (20px each), so a
+          wrapped team name can't push one side's rows below the other's. */}
+      <h3 className="mb-3 line-clamp-2 min-h-10 text-sm font-semibold sm:line-clamp-none sm:min-h-0">
+        {teamName}
+      </h3>
       <div className="min-w-fit">
         {/* Column headers */}
         <div
-          className="grid items-center gap-x-2 px-2 pb-1 text-[11px] font-medium text-muted-foreground"
-          style={{ gridTemplateColumns: GRID_COLS }}
+          className={cn(
+            'grid items-center gap-x-2 px-2 pb-1 text-[11px] font-medium text-muted-foreground',
+            GRID_COLS,
+          )}
         >
           <span />
-          <span>Name</span>
+          <span className="hidden sm:block">Name</span>
           <span className="text-right">Base</span>
           <span className="text-right">0</span>
           <span className="text-right">252</span>
@@ -146,8 +158,10 @@ export const SpeedTierColumn = memo(function SpeedTierColumn({
             return (
               <div
                 key={pkmn.id}
-                className="grid items-center gap-x-2 rounded-md px-2 py-1 transition-colors hover:bg-secondary/50"
-                style={{ gridTemplateColumns: GRID_COLS }}
+                className={cn(
+                  'grid items-center gap-x-2 rounded-md px-2 py-1 transition-colors hover:bg-secondary/50',
+                  GRID_COLS,
+                )}
               >
                 <PokemonSprite
                   pokemonId={pkmn.id}
@@ -156,7 +170,7 @@ export const SpeedTierColumn = memo(function SpeedTierColumn({
                   className="h-10 w-10 object-contain"
                   onClick={onSpriteClick}
                 />
-                <span className="truncate text-sm capitalize">{pkmn.name}</span>
+                <span className="hidden truncate text-sm capitalize sm:block">{pkmn.name}</span>
                 <span
                   className="text-right text-sm font-semibold"
                   style={{ color: getStatColor(pkmn.speed) }}
