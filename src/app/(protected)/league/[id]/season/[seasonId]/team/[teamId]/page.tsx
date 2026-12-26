@@ -9,6 +9,7 @@ import { useApiSWR, usePokemonModal } from '@/hooks';
 import { buildUrlWithQuery } from '@/lib/api';
 import { BASE_ENDPOINTS } from '@/lib/constants';
 import { buildTeamMatchHistory, computePokemonStatRows } from '@/lib/teamStats';
+import { useLeagueStore } from '@/stores';
 import type {
   PaginatedResponse,
   SeasonPokemonInput,
@@ -36,6 +37,8 @@ export default function TeamDetailPage() {
   const leagueId = Number(params.id);
   const seasonId = Number(params.seasonId);
   const teamId = Number(params.teamId);
+  // Season tera rules, for the roster table's tera-captain points.
+  const season = useLeagueStore((s) => s.season);
 
   // Fetch team data
   const {
@@ -200,6 +203,8 @@ export default function TeamDetailPage() {
               onPageChange={handlePageChange}
               onPageSizeChange={handlePageSizeChange}
               leagueId={leagueId}
+              season={season}
+              teamId={teamId}
             />
           )}
 

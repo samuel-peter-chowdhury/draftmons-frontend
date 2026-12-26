@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { getEntryPoints, type TeraSeasonLike } from '@/lib/tera';
 import { useApiSWR } from '@/hooks/useApiSWR';
 import { buildUrlWithQuery } from '@/lib/api';
 import { BASE_ENDPOINTS } from '@/lib/constants';
@@ -29,7 +30,15 @@ export type ComparisonSource =
  * components. All fetch hooks run unconditionally (with null URLs on the
  * inactive branch) so the hook is order-stable across source types.
  */
-export function useComparisonSide(source: ComparisonSource | null) {
+export function useComparisonSide(
+  source: ComparisonSource | null,
+  /**
+   * The drafted team's season, for tera-captain entry points in `pointTotal`.
+   * Optional: the team-matchup page passes it; /team-build/compare does not,
+   * so its totals stay at base price.
+   */
+  season?: TeraSeasonLike | null,
+) {
   const teamSource = source?.type === 'team' ? source : null;
   const buildSource = source?.type === 'teamBuild' ? source : null;
   const isBuild = source?.type === 'teamBuild';
@@ -131,8 +140,11 @@ export function useComparisonSide(source: ComparisonSource | null) {
       return (teamBuild?.teamBuildSets ?? []).reduce((sum, s) => sum + (s.pointValue ?? 0), 0);
     }
     if (!rosterData) return 0;
-    return rosterData.data.reduce((sum, spt) => sum + (spt.seasonPokemon?.pointValue ?? 0), 0);
-  }, [isBuild, teamBuild, rosterData]);
+    return rosterData.data.reduce(
+      (sum, spt) => sum + (spt.seasonPokemon ? getEntryPoints(season, spt.seasonPokemon, spt) : 0),
+      0,
+    );
+  }, [isBuild, teamBuild, rosterData, season]);
 
   const label = isBuild ? (teamBuild?.name ?? '') : (teamFull?.name ?? '');
 

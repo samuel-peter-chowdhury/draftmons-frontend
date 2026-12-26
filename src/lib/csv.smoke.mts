@@ -143,13 +143,15 @@ assert.equal(
 
 type FixtureSeasonPokemon = {
   pointValue: number;
+  teraEligibility?: string;
+  teraPointValue?: number | null;
   pokemon?: { name: string };
 };
 
 const fixture: FixtureSeasonPokemon[] = [
   { pointValue: 0, pokemon: { name: 'Metapod' } },
-  { pointValue: 3, pokemon: { name: 'Charizard' } },
-  { pointValue: 3, pokemon: { name: 'Blastoise' } },
+  { pointValue: 3, teraEligibility: 'ALLOWED', teraPointValue: 5, pokemon: { name: 'Charizard' } },
+  { pointValue: 3, teraEligibility: 'DEFAULT', teraPointValue: null, pokemon: { name: 'Blastoise' } },
   { pointValue: 1, pokemon: { name: 'Pidgey, the Bird' } },
 ];
 
@@ -160,10 +162,14 @@ const exportText = generateExportRows(
 );
 
 const exportLines = exportText.split('\n');
-assert.equal(exportLines[0], 'name,pointValue', 'generateExportRows: header row (D-CSV-16)');
+assert.equal(
+  exportLines[0],
+  'name,pointValue,teraEligibility,teraPointValue',
+  'generateExportRows: header row (D-CSV-16 + tera columns)',
+);
 assert.deepEqual(
   exportLines.slice(1),
-  ['Blastoise,3', 'Charizard,3', '"Pidgey, the Bird",1', 'Metapod,0'],
+  ['Blastoise,3,,', 'Charizard,3,ALLOWED,5', '"Pidgey, the Bird",1,,', 'Metapod,0,,'],
   'generateExportRows: sorted pointValue DESC then name ASC (D-CSV-15), literal 0 for unassigned (D-CSV-04), comma-name quoted',
 );
 
@@ -177,11 +183,13 @@ const roundTripStructure = validateCsvStructure(roundTripRows);
 assert.ok(!('error' in roundTripStructure), 'CSV-06 round-trip: re-parsed export is valid');
 if (!('error' in roundTripStructure)) {
   const roundTripEntries = buildBulkUpsertEntries(roundTripStructure);
+  // Blank tera cells come back as null ("reset"), i.e. the DEFAULT / no
+  // custom price they were exported from — so re-importing changes nothing.
   const expected = [
-    { name: 'Blastoise', pointValue: 3 },
-    { name: 'Charizard', pointValue: 3 },
-    { name: 'Pidgey, the Bird', pointValue: 1 },
-    { name: 'Metapod', pointValue: 0 },
+    { name: 'Blastoise', pointValue: 3, teraEligibility: null, teraPointValue: null },
+    { name: 'Charizard', pointValue: 3, teraEligibility: 'ALLOWED', teraPointValue: 5 },
+    { name: 'Pidgey, the Bird', pointValue: 1, teraEligibility: null, teraPointValue: null },
+    { name: 'Metapod', pointValue: 0, teraEligibility: null, teraPointValue: null },
   ];
   assert.deepEqual(
     roundTripEntries,
@@ -189,6 +197,73 @@ if (!('error' in roundTripStructure)) {
     'CSV-06 round-trip: reconstructed entries match the fixture (0 preserved as 0)',
   );
 }
+
+// ---------------------------------------------------------------------------
+// Tera columns: header by name, optional columns, legacy positional fallback
+// ---------------------------------------------------------------------------
+
+assert.deepEqual(
+  validateCsvStructure([
+    ['PointValue', ' NAME ', 'teraPointValue'],
+    ['3', 'Pikachu', ''],
+  ]),
+  [{ name: 'Pikachu', pointValue: '3', teraPointValue: '' }],
+  'validateCsvStructure: header read by name, any order/case, one optional tera column',
+);
+
+assert.deepEqual(
+  validateCsvStructure([
+    ['Pokemon', 'Tier'],
+    ['Pikachu', '3'],
+  ]),
+  [{ name: 'Pikachu', pointValue: '3' }],
+  'validateCsvStructure: unrecognised 2-column header falls back to positional (legacy)',
+);
+
+const unknownHeader = validateCsvStructure([
+  ['name', 'pointValue', 'notes'],
+  ['Pikachu', '3', 'x'],
+]);
+assert.ok(
+  'error' in unknownHeader && /notes/.test(unknownHeader.error),
+  'validateCsvStructure: unknown header name is a structure error',
+);
+
+const missingHeader = validateCsvStructure([
+  ['name', 'teraEligibility', 'teraPointValue'],
+  ['Pikachu', '', ''],
+]);
+assert.ok(
+  'error' in missingHeader && /pointValue/.test(missingHeader.error),
+  'validateCsvStructure: missing required header is a structure error',
+);
+
+const shortTeraRow = validateCsvStructure([
+  ['name', 'pointValue', 'teraEligibility', 'teraPointValue'],
+  ['Pikachu', '3', ''],
+]);
+assert.ok(
+  'error' in shortTeraRow && /expected 4/.test(shortTeraRow.error),
+  'validateCsvStructure: data rows must match the header width',
+);
+
+assert.deepEqual(
+  buildBulkUpsertEntries([
+    { name: 'A', pointValue: '9', teraEligibility: 'allowed', teraPointValue: '16' },
+    { name: 'B', pointValue: '9', teraEligibility: '', teraPointValue: '' },
+    { name: 'C', pointValue: '9', teraEligibility: 'maybe', teraPointValue: 'abc' },
+    { name: 'D', pointValue: '9', teraPointValue: '-1' },
+    { name: 'E', pointValue: '9' },
+  ]),
+  [
+    { name: 'A', pointValue: 9, teraEligibility: 'ALLOWED', teraPointValue: 16 },
+    { name: 'B', pointValue: 9, teraEligibility: null, teraPointValue: null },
+    { name: 'C', pointValue: 9, teraEligibility: 'maybe', teraPointValue: 'abc' },
+    { name: 'D', pointValue: 9, teraPointValue: -1 },
+    { name: 'E', pointValue: 9 },
+  ],
+  'buildBulkUpsertEntries: tera cells parse, blank → null, bad → raw string, absent column → key omitted',
+);
 
 // ---------------------------------------------------------------------------
 // slugify

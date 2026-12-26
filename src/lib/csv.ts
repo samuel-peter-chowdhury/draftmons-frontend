@@ -101,35 +101,89 @@ export function parseCsvRows(text: string): string[][] {
   return rows;
 }
 
+/** One data row after structure validation. Tera keys exist only when the file has that column. */
+export interface CsvTierRow {
+  name: string;
+  pointValue: string;
+  teraEligibility?: string;
+  teraPointValue?: string;
+}
+
+const CSV_COLUMNS = {
+  name: 'name',
+  pointvalue: 'pointValue',
+  teraeligibility: 'teraEligibility',
+  terapointvalue: 'teraPointValue',
+} as const;
+type CsvColumn = (typeof CSV_COLUMNS)[keyof typeof CSV_COLUMNS];
+
 /**
- * Validates raw CSV rows and extracts the two-column data rows.
+ * Validates raw CSV rows and extracts the data rows.
  *
- * Unconditionally drops `rows[0]` as the header regardless of content
- * (D-CSV-01). Returns `{ error }` if there are zero data rows after the
- * header (D-CSV-06), or if any data row does not have exactly 2 columns
- * (D-CSV-05) — naming the offending row's 1-based position in the original
- * file. Column recognition is strict-positional (D-CSV-02): column 1 is
- * always name, column 2 is always pointValue.
+ * The header row is read by name (case-insensitive, trimmed, any order):
+ * `name` and `pointValue` are required, `teraEligibility` and
+ * `teraPointValue` are each optional, and any other header is an error.
+ * Legacy fallback: a file with exactly 2 columns whose header does not match
+ * `name`/`pointValue` keeps the original behaviour — row 0 is dropped
+ * regardless of content (D-CSV-01) and the columns are read positionally as
+ * name, pointValue (D-CSV-02).
+ *
+ * Returns `{ error }` if there are zero data rows after the header (D-CSV-06),
+ * or if any data row's cell count differs from the header's (D-CSV-05) —
+ * naming the offending row's 1-based position in the original file.
  */
-export function validateCsvStructure(
-  rows: string[][],
-): { name: string; pointValue: string }[] | { error: string } {
+export function validateCsvStructure(rows: string[][]): CsvTierRow[] | { error: string } {
+  const header = rows[0] ?? [];
   const dataRows = rows.slice(1);
 
   if (dataRows.length === 0) {
     return { error: 'CSV file is empty — no data rows found after the header row.' };
   }
 
+  const normalized = header.map((cell) => cell.trim().toLowerCase());
+  const mapped = normalized.map(
+    (cell) => (CSV_COLUMNS as Record<string, CsvColumn | undefined>)[cell],
+  );
+  const isNamedHeader =
+    mapped.includes('name') && mapped.includes('pointValue') && mapped.every(Boolean);
+
+  // Legacy positional 2-column file (unrecognised header row).
+  const columns: CsvColumn[] =
+    !isNamedHeader && header.length === 2 ? ['name', 'pointValue'] : (mapped as CsvColumn[]);
+
+  if (isNamedHeader || header.length === 2) {
+    if (new Set(columns).size !== columns.length) {
+      return { error: 'CSV header lists a column more than once.' };
+    }
+  } else {
+    const unknown = header.filter((_, i) => !mapped[i]).map((cell) => cell.trim());
+    if (unknown.length > 0) {
+      return {
+        error: `Unrecognised CSV column${unknown.length === 1 ? '' : 's'}: ${unknown.join(', ')}. Expected name, pointValue and optionally teraEligibility, teraPointValue.`,
+      };
+    }
+    const missing = (['name', 'pointValue'] as const).filter((c) => !mapped.includes(c));
+    return { error: `CSV is missing the required column${missing.length === 1 ? '' : 's'}: ${missing.join(', ')}.` };
+  }
+
   for (let i = 0; i < dataRows.length; i++) {
     const row = dataRows[i];
-    if (row.length !== 2) {
-      const rowNumber = i + 2; // +1 for 0-index, +1 for the skipped header row
-      return { error: `Row ${rowNumber} has ${row.length} columns, expected 2.` };
+    if (row.length !== columns.length) {
+      const rowNumber = i + 2; // +1 for 0-index, +1 for the header row
+      return { error: `Row ${rowNumber} has ${row.length} columns, expected ${columns.length}.` };
     }
   }
 
-  return dataRows.map((row) => ({ name: row[0], pointValue: row[1] }));
+  return dataRows.map((row) => {
+    const result: CsvTierRow = { name: '', pointValue: '' };
+    columns.forEach((column, i) => {
+      result[column] = row[i];
+    });
+    return result;
+  });
 }
+
+const TERA_ELIGIBILITY_VALUES = ['DEFAULT', 'ALLOWED', 'BANNED'];
 
 /**
  * Converts raw string-cell rows into the bulk-upsert request entry shape.
@@ -143,10 +197,14 @@ export function validateCsvStructure(
  * single per-entry `INVALID_POINT_VALUE` failure inside the 200 result array.
  * Never throws client-side — malformed rows are still included so the
  * backend can report them per-row.
+ *
+ * Tera columns (only when the file has them): a blank cell becomes `null`
+ * (reset); `DEFAULT|ALLOWED|BANNED` (any case) and integer prices are sent
+ * parsed; anything else is sent as the raw string so the backend reports
+ * INVALID_TERA_* for that row instead of the column silently not changing.
+ * The backend types these keys loosely, so a bad value never 400s the batch.
  */
-export function buildBulkUpsertEntries(
-  rows: { name: string; pointValue: string }[],
-): BulkUpsertEntryInput[] {
+export function buildBulkUpsertEntries(rows: CsvTierRow[]): BulkUpsertEntryInput[] {
   return rows.map((row) => {
     const name = row.name.trim();
     const trimmedValue = row.pointValue.trim();
@@ -159,17 +217,32 @@ export function buildBulkUpsertEntries(
       }
     }
 
+    if (row.teraEligibility !== undefined) {
+      const cell = row.teraEligibility.trim();
+      const upper = cell.toUpperCase();
+      entry.teraEligibility =
+        cell === '' ? null : TERA_ELIGIBILITY_VALUES.includes(upper) ? upper : cell;
+    }
+
+    if (row.teraPointValue !== undefined) {
+      const cell = row.teraPointValue.trim();
+      const parsed = Number(cell);
+      entry.teraPointValue = cell === '' ? null : Number.isInteger(parsed) ? parsed : cell;
+    }
+
     return entry;
   });
 }
 
 /**
- * Serializes the current tier list into two-column CSV text (the inverse of
- * import). Header is `name,pointValue` (D-CSV-16). Rows are sorted by
- * pointValue descending, then Pokémon name ascending (D-CSV-15). Unassigned
- * entries (pointValue 0 or null/undefined) are always written as a literal
- * `0`, never a blank cell (D-CSV-04) — this is what guarantees the CSV-06
- * round-trip never re-triggers the D-CSV-03 blank-cell path. Names
+ * Serializes the current tier list into CSV text (the inverse of import).
+ * Header is `name,pointValue,teraEligibility,teraPointValue` (D-CSV-16 plus
+ * the tera columns). Rows are sorted by pointValue descending, then Pokémon
+ * name ascending (D-CSV-15). Unassigned entries (pointValue 0 or
+ * null/undefined) are always written as a literal `0`, never a blank cell
+ * (D-CSV-04) — this is what guarantees the CSV-06 round-trip never
+ * re-triggers the D-CSV-03 blank-cell path. Tera cells are blank for DEFAULT
+ * / no custom price, which re-import as a reset to that same value. Names
  * containing a comma, double-quote, or newline are CSV-quoted.
  */
 export function generateExportRows(spData: SeasonPokemonInput[]): string {
@@ -192,8 +265,11 @@ export function generateExportRows(spData: SeasonPokemonInput[]): string {
     .map((sp) => {
       const name = escapeCsvField(sp.pokemon?.name || '');
       const pointValue = sp.pointValue || 0;
-      return `${name},${pointValue}`;
+      const teraEligibility =
+        sp.teraEligibility && sp.teraEligibility !== 'DEFAULT' ? sp.teraEligibility : '';
+      const teraPointValue = sp.teraPointValue == null ? '' : String(sp.teraPointValue);
+      return `${name},${pointValue},${teraEligibility},${teraPointValue}`;
     });
 
-  return ['name,pointValue', ...dataRows].join('\n');
+  return ['name,pointValue,teraEligibility,teraPointValue', ...dataRows].join('\n');
 }

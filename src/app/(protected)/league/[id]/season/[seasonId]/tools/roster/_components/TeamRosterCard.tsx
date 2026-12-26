@@ -2,26 +2,46 @@
 
 import { useMemo } from 'react';
 
-import { Card, CardContent, CardHeader, CardTitle, TeamLogo } from '@/components';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  TeamLogo,
+  TeraCaptainBadge,
+  TeraTypeChips,
+} from '@/components';
 import { PokemonSprite } from '@/components/pokemon/PokemonSprite';
+import { getEntryPoints, isActiveTeraCaptain } from '@/lib/tera';
 import { cn } from '@/lib/utils';
-import type { SeasonInput, SeasonPokemonInput, TeamInput } from '@/types';
+import type { SeasonInput, SeasonPokemonInput, SeasonPokemonTeamInput, TeamInput } from '@/types';
+
+/** One roster slot: the season pokemon plus this team's roster row (tera captain state). */
+export interface RosterEntry {
+  seasonPokemon: SeasonPokemonInput;
+  rosterRow: SeasonPokemonTeamInput;
+}
 
 interface TeamRosterCardProps {
   team: TeamInput;
-  rosterRows: SeasonPokemonInput[];
+  rosterRows: RosterEntry[];
   season: SeasonInput;
   onSpriteClick: (pokemonId: number, seasonPokemonId?: number) => void;
 }
 
 export function TeamRosterCard({ team, rosterRows, season, onSpriteClick }: TeamRosterCardProps) {
   const sortedRoster = useMemo(
-    () => [...rosterRows].sort((a, b) => b.pointValue - a.pointValue),
+    () => [...rosterRows].sort((a, b) => b.seasonPokemon.pointValue - a.seasonPokemon.pointValue),
     [rosterRows],
   );
 
+  // Entry points: a tera captain counts its captain price (+ extra-type cost).
   const pointsRemaining =
-    season.pointLimit - sortedRoster.reduce((sum, row) => sum + row.pointValue, 0);
+    season.pointLimit -
+    sortedRoster.reduce(
+      (sum, entry) => sum + getEntryPoints(season, entry.seasonPokemon, entry.rosterRow),
+      0,
+    );
 
   const slotCount = Math.max(season.maxRosterSize, sortedRoster.length);
 
@@ -50,9 +70,11 @@ export function TeamRosterCard({ team, rosterRows, season, onSpriteClick }: Team
       <CardContent>
         <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
           {Array.from({ length: slotCount }, (_, index) => {
-            const row = sortedRoster[index];
+            const entry = sortedRoster[index];
 
-            if (row) {
+            if (entry) {
+              const row = entry.seasonPokemon;
+              const isCaptain = isActiveTeraCaptain(season, entry.rosterRow);
               const overCap = index >= season.maxRosterSize;
               return (
                 <div
@@ -69,7 +91,13 @@ export function TeamRosterCard({ team, rosterRows, season, onSpriteClick }: Team
                     className="h-14 w-14 object-contain"
                     onClick={(id) => onSpriteClick(id, row.id)}
                   />
-                  <span className="text-xs text-muted-foreground">{row.pointValue} pts</span>
+                  <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                    {isCaptain && <TeraCaptainBadge />}
+                    {getEntryPoints(season, row, entry.rosterRow)} pts
+                  </span>
+                  {isCaptain && (
+                    <TeraTypeChips types={entry.rosterRow.teraTypes} className="justify-center" />
+                  )}
                 </div>
               );
             }

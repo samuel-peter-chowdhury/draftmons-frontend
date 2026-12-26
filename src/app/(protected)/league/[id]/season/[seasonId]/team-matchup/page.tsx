@@ -40,6 +40,7 @@ import {
   TeamInfoColumn,
   TypeEffectivenessColumn,
   sortStatTablePokemon,
+  teraCaptainsByPokemonId,
   type SpeedCalculatorSide,
   type StatSortColumn,
 } from '@/components/comparison';
@@ -227,8 +228,23 @@ function TeamMatchupContent() {
   );
 
   // Per-team data via shared hook
-  const teamA = useComparisonSide(teamAId ? { type: 'team', leagueId, teamId: teamAId } : null);
-  const teamB = useComparisonSide(teamBId ? { type: 'team', leagueId, teamId: teamBId } : null);
+  // The season drives tera-captain entry points; /team-build/compare passes none.
+  const teamA = useComparisonSide(
+    teamAId ? { type: 'team', leagueId, teamId: teamAId } : null,
+    season,
+  );
+  const teamB = useComparisonSide(
+    teamBId ? { type: 'team', leagueId, teamId: teamBId } : null,
+    season,
+  );
+  const teraCaptainsA = useMemo(
+    () => teraCaptainsByPokemonId(teamA.rosterData?.data, season),
+    [teamA.rosterData, season],
+  );
+  const teraCaptainsB = useMemo(
+    () => teraCaptainsByPokemonId(teamB.rosterData?.data, season),
+    [teamB.rosterData, season],
+  );
 
   // Fetch moves for all selected team Pokemon
   const allPokemonIds = useMemo(() => {
@@ -531,6 +547,7 @@ function TeamMatchupContent() {
                           onToggleSelected={selectionA.toggleSelected}
                           onResetSelection={selectionA.resetSelection}
                           isDefaultSelection={selectionA.isDefaultSelection}
+                          teraCaptains={teraCaptainsA}
                         />
                       )}
                       {teamBId && (
@@ -547,6 +564,7 @@ function TeamMatchupContent() {
                           onToggleSelected={selectionB.toggleSelected}
                           onResetSelection={selectionB.resetSelection}
                           isDefaultSelection={selectionB.isDefaultSelection}
+                          teraCaptains={teraCaptainsB}
                         />
                       )}
                     </div>

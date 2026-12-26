@@ -9,3 +9,4 @@ export { ImportResultsDialog } from './ImportResultsDialog';
 export { ExportCsvButton } from './ExportCsvButton';
 export { RapidPlacementView } from './RapidPlacementView';
 export { RapidPlacementRow } from './RapidPlacementRow';
+export { TeraTableView } from './TeraTableView';

@@ -9,9 +9,9 @@ import { useApiSWR, usePokemonModal } from '@/hooks';
 import { buildUrlWithQuery } from '@/lib/api';
 import { BASE_ENDPOINTS } from '@/lib/constants';
 import { useLeagueStore } from '@/stores';
-import type { PaginatedResponse, SeasonPokemonInput, TeamInput } from '@/types';
+import type { PaginatedResponse, TeamInput } from '@/types';
 
-import { TeamRosterCard } from './_components';
+import { TeamRosterCard, type RosterEntry } from './_components';
 
 export default function SeasonRosterPage() {
   const params = useParams<{ id: string; seasonId: string }>();
@@ -57,11 +57,11 @@ export default function SeasonRosterPage() {
   // seasonPokemonTeams (e.g. traded-away pokemon) here — a handful of rows per
   // team, cheap to filter client-side.
   const rosterByTeamId = useMemo(() => {
-    const map = new Map<number, SeasonPokemonInput[]>();
+    const map = new Map<number, RosterEntry[]>();
     for (const team of teams) {
       const rows = (team.seasonPokemonTeams ?? [])
         .filter((spt) => spt.isActive && spt.seasonPokemon)
-        .map((spt) => spt.seasonPokemon!);
+        .map((spt) => ({ seasonPokemon: spt.seasonPokemon!, rosterRow: spt }));
       map.set(team.id, rows);
     }
     return map;

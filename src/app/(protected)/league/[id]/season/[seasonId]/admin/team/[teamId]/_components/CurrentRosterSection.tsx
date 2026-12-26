@@ -1,13 +1,32 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, ErrorAlert, Spinner } from '@/components';
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  ErrorAlert,
+  Spinner,
+  TooltipProvider,
+} from '@/components';
 import { PokemonSprite } from '@/components/pokemon/PokemonSprite';
 import { PokemonModal } from '@/components/pokemon/PokemonModal';
 import { RemoveRosterEntryDialog } from './RemoveRosterEntryDialog';
-import { useMutation, usePokemonModal } from '@/hooks';
+import { TeraCaptainControl } from './TeraCaptainControl';
+import { useApiSWR, useMutation, usePokemonModal } from '@/hooks';
 import { LeagueApi } from '@/lib/api';
-import type { SeasonPokemonInput } from '@/types';
+import { BASE_ENDPOINTS } from '@/lib/constants';
+import { getEntryPoints, sortTeraTypes } from '@/lib/tera';
+import type {
+  PaginatedResponse,
+  PokemonTypeInput,
+  SeasonInput,
+  SeasonPokemonInput,
+  SeasonPokemonTeamInput,
+} from '@/types';
 
 interface CurrentRosterSectionProps {
   leagueId: number;
@@ -18,6 +37,8 @@ interface CurrentRosterSectionProps {
   minRosterSize: number;
   maxRosterSize: number;
   pointLimit: number;
+  /** Drives the tera captain controls and tera-aware point totals. */
+  season: SeasonInput;
   onChanged: () => void;
 }
 
@@ -49,8 +70,10 @@ export function CurrentRosterSection({
   minRosterSize,
   maxRosterSize,
   pointLimit,
+  season,
   onChanged,
 }: CurrentRosterSectionProps) {
+  const teraEnabled = !!season.teraEnabled;
   const [removeTarget, setRemoveTarget] = useState<SeasonPokemonInput | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -61,7 +84,35 @@ export function CurrentRosterSection({
     [data],
   );
 
-  const totalPoints = useMemo(() => data.reduce((sum, sp) => sum + sp.pointValue, 0), [data]);
+  const getRow = (sp: SeasonPokemonInput): SeasonPokemonTeamInput | undefined =>
+    sp.seasonPokemonTeams?.find((spt) => spt.teamId === teamId);
+
+  const teamRows = useMemo(
+    () =>
+      data
+        .map((sp) => sp.seasonPokemonTeams?.find((spt) => spt.teamId === teamId))
+        .filter((r): r is SeasonPokemonTeamInput => !!r),
+    [data, teamId],
+  );
+
+  // Entry points: a captain counts its captain price (+ extra-type cost).
+  const totalPoints = useMemo(
+    () =>
+      data.reduce(
+        (sum, sp) =>
+          sum + getEntryPoints(season, sp, sp.seasonPokemonTeams?.find((spt) => spt.teamId === teamId)),
+        0,
+      ),
+    [data, season, teamId],
+  );
+
+  const captainCount = teamRows.filter((r) => r.isTeraCaptain && r.isActive !== false).length;
+
+  // All 19 types (incl. tera-only Stellar) for the captain type picker.
+  const { data: typesResponse } = useApiSWR<PaginatedResponse<PokemonTypeInput>>(
+    teraEnabled ? `${BASE_ENDPOINTS.POKEMON_TYPE_BASE}?includeTeraOnly=true&pageSize=100` : null,
+  );
+  const teraTypes = useMemo(() => sortTeraTypes(typesResponse?.data ?? []), [typesResponse]);
 
   const softUnassignMutation = useMutation(
     (seasonPokemonTeamId: number) =>
@@ -84,8 +135,7 @@ export function CurrentRosterSection({
     },
   );
 
-  const getSptId = (sp: SeasonPokemonInput) =>
-    sp.seasonPokemonTeams?.find((spt) => spt.teamId === teamId)?.id;
+  const getSptId = (sp: SeasonPokemonInput) => getRow(sp)?.id;
 
   const openRemoveDialog = (sp: SeasonPokemonInput) => {
     setRemoveTarget(sp);
@@ -109,6 +159,12 @@ export function CurrentRosterSection({
                 <>
                   {rosterCountBadge(data.length, minRosterSize, maxRosterSize)}
                   {pointTotalBadge(totalPoints, pointLimit)}
+                  {teraEnabled && (
+                    <Badge variant="secondary">
+                      Captains: {captainCount}
+                      {season.teraMaxCaptains != null && ` / ${season.teraMaxCaptains}`}
+                    </Badge>
+                  )}
                 </>
               )}
             </div>
@@ -128,9 +184,12 @@ export function CurrentRosterSection({
           )}
 
           {sortedRoster.length > 0 && (
+            <TooltipProvider delayDuration={100}>
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
               {sortedRoster.map((sp) => {
                 if (!sp.pokemon) return null;
+                const row = getRow(sp);
+                const entryPoints = getEntryPoints(season, sp, row);
                 return (
                   <div
                     key={sp.id}
@@ -146,7 +205,25 @@ export function CurrentRosterSection({
                     <span className="text-center text-xs font-medium capitalize leading-tight">
                       {sp.pokemon.name}
                     </span>
-                    <span className="text-xs text-muted-foreground">{sp.pointValue} pts</span>
+                    <span className="text-xs text-muted-foreground">
+                      {entryPoints} pts
+                      {entryPoints !== (sp.pointValue ?? 0) && (
+                        <span className="ml-1 text-muted-foreground/60 line-through">
+                          {sp.pointValue ?? 0}
+                        </span>
+                      )}
+                    </span>
+                    {teraEnabled && row && (
+                      <TeraCaptainControl
+                        leagueId={leagueId}
+                        season={season}
+                        sp={sp}
+                        row={row}
+                        teamRows={teamRows}
+                        types={teraTypes}
+                        onChanged={onChanged}
+                      />
+                    )}
                     <Button
                       variant="ghost"
                       size="sm"
@@ -159,6 +236,7 @@ export function CurrentRosterSection({
                 );
               })}
             </div>
+            </TooltipProvider>
           )}
         </CardContent>
       </Card>

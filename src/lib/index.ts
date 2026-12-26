@@ -5,3 +5,4 @@ export * from './pokemon';
 export * from './scheduling';
 export * from './utils';
 export * from './validation';
+export * from './tera';

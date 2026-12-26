@@ -22,6 +22,8 @@ import {
 } from '@/components';
 import { PokemonSprite } from './PokemonSprite';
 import { PokemonModal } from './PokemonModal';
+import { TeraCaptainBadge, TeraTypeChips } from './TeraCaptainBadge';
+import { getEntryPoints, isActiveTeraCaptain, type TeraSeasonLike } from '@/lib/tera';
 import { usePokemonModal } from '@/hooks';
 import type { PaginatedResponse, PokemonInput, SeasonPokemonInput, SortableColumn } from '@/types';
 
@@ -48,6 +50,13 @@ export interface PokemonTableProps {
   leagueId?: number;
   /** Renders an extra per-row actions cell (seasonPokemon variant only). */
   rowActions?: (item: SeasonPokemonInput) => React.ReactNode;
+  /**
+   * Season tera rules + the team whose roster this is (seasonPokemon variant
+   * only). With both set, the Pts column shows tera-captain entry points, the
+   * captain marker and tera type chips; without them it shows base points.
+   */
+  season?: TeraSeasonLike | null;
+  teamId?: number;
 }
 
 function getRowData(
@@ -79,6 +88,8 @@ export function PokemonTable({
   onPageSizeChange,
   leagueId,
   rowActions,
+  season,
+  teamId,
 }: PokemonTableProps) {
   const { pokemonId: modalPokemonId, seasonPokemonId: modalSeasonPokemonId, open: modalOpen, openModal, onOpenChange } = usePokemonModal();
 
@@ -221,7 +232,13 @@ export function PokemonTable({
                           <TableCell>{rowData.pokemon.speed}</TableCell>
                           <TableCell className="font-medium">{rowData.pokemon.baseStatTotal}</TableCell>
                           {variant === 'seasonPokemon' && (
-                            <TableCell>{rowData.pointValue}</TableCell>
+                            <TableCell>
+                              <PointsCell
+                                item={item as SeasonPokemonInput}
+                                season={season}
+                                teamId={teamId}
+                              />
+                            </TableCell>
                           )}
                           {variant === 'seasonPokemon' && rowActions && (
                             <TableCell>{rowActions(item as SeasonPokemonInput)}</TableCell>
@@ -256,5 +273,30 @@ export function PokemonTable({
         leagueId={leagueId}
       />
     </>
+  );
+}
+
+function PointsCell({
+  item,
+  season,
+  teamId,
+}: {
+  item: SeasonPokemonInput;
+  season?: TeraSeasonLike | null;
+  teamId?: number;
+}) {
+  const rosterRow =
+    teamId !== undefined ? item.seasonPokemonTeams?.find((spt) => spt.teamId === teamId) : undefined;
+  if (!isActiveTeraCaptain(season, rosterRow)) {
+    return <>{item.pointValue}</>;
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="inline-flex items-center gap-1">
+        <TeraCaptainBadge />
+        {getEntryPoints(season, item, rosterRow)}
+      </span>
+      <TeraTypeChips types={rosterRow?.teraTypes} />
+    </div>
   );
 }

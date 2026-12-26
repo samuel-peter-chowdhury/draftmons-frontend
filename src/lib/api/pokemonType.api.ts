@@ -15,6 +15,7 @@ export const PokemonTypeApi = {
     pageSize?: number;
     sortBy?: string;
     sortOrder?: 'ASC' | 'DESC';
+    includeTeraOnly?: boolean;
   }) => {
     const url = params
       ? buildUrlWithQuery(BASE_ENDPOINTS.POKEMON_TYPE_BASE, [], params)
