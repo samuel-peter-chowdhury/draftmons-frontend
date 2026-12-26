@@ -88,6 +88,7 @@ export default function AdminTeamEditPage() {
             minRosterSize={season.minRosterSize}
             maxRosterSize={season.maxRosterSize}
             pointLimit={season.pointLimit}
+            season={season}
             onChanged={handleRosterChanged}
           />
 

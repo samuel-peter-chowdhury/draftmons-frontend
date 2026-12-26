@@ -1,11 +1,11 @@
 import { memo, useMemo } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import { ErrorAlert, Spinner } from '@/components';
+import { ErrorAlert, Spinner, TeraCaptainBadge, TeraTypeChips } from '@/components';
 import { PokemonSprite } from '@/components/pokemon/PokemonSprite';
 import { getStatColor } from '@/lib/pokemon';
 import { cn } from '@/lib/utils';
 import type { StatTablePokemon } from './constants';
-import type { StatSortColumn } from './derive';
+import type { StatSortColumn, TeraCaptainInfo } from './derive';
 
 /** The base-stat columns — always-populated numeric fields on `PokemonInput`. */
 type StatFieldColumn =
@@ -90,6 +90,7 @@ export const StatTableColumn = memo(function StatTableColumn({
   onToggleSelected,
   onResetSelection,
   isDefaultSelection,
+  teraCaptains,
 }: {
   teamName: string;
   pokemon: StatTablePokemon[];
@@ -105,6 +106,11 @@ export const StatTableColumn = memo(function StatTableColumn({
   onResetSelection?: () => void;
   /** Disables the Reset control when the selection already matches the default. */
   isDefaultSelection?: boolean;
+  /**
+   * pokemonId → tera captain info. Captains show their entry points, a marker
+   * and chips, and count entry points in the total. Omit for base prices.
+   */
+  teraCaptains?: Map<number, TeraCaptainInfo>;
 }) {
   const selectionEnabled = selectedIds !== undefined && onToggleSelected !== undefined;
 
@@ -128,11 +134,17 @@ export const StatTableColumn = memo(function StatTableColumn({
     return {
       means,
       // null when nothing in the summary source has a point value, so we show
-      // "—" rather than a misleading 0.
+      // "—" rather than a misleading 0. Tera captains count their entry points.
       pointTotal:
-        scored.length > 0 ? scored.reduce((t, { pointValue }) => t + pointValue!, 0) : null,
+        scored.length > 0
+          ? scored.reduce(
+              (t, { pokemon: p, pointValue }) =>
+                t + (teraCaptains?.get(p.id)?.entryPoints ?? pointValue!),
+              0,
+            )
+          : null,
     };
-  }, [pokemon, selectionEnabled, selectedIds]);
+  }, [pokemon, selectionEnabled, selectedIds, teraCaptains]);
 
   if (loading) {
     return (
@@ -244,7 +256,15 @@ export const StatTableColumn = memo(function StatTableColumn({
                     onClick={onSpriteClick}
                   />
                 </span>
-                <span className="truncate text-sm capitalize">{pkmn.name}</span>
+                <span className="min-w-0 truncate text-sm capitalize">
+                  {pkmn.name}
+                  {teraCaptains?.has(pkmn.id) && (
+                    <TeraTypeChips
+                      types={teraCaptains.get(pkmn.id)!.teraTypes}
+                      className="ml-1 align-middle"
+                    />
+                  )}
+                </span>
                 {STAT_COLUMNS.map(({ column }) => (
                   <span
                     key={column}
@@ -254,8 +274,15 @@ export const StatTableColumn = memo(function StatTableColumn({
                     {pkmn[column]}
                   </span>
                 ))}
-                <span className="text-right text-sm text-muted-foreground">
-                  {pointValue ?? '—'}
+                <span className="inline-flex items-center justify-end gap-0.5 text-right text-sm text-muted-foreground">
+                  {teraCaptains?.has(pkmn.id) ? (
+                    <>
+                      <TeraCaptainBadge />
+                      {teraCaptains.get(pkmn.id)!.entryPoints}
+                    </>
+                  ) : (
+                    (pointValue ?? '—')
+                  )}
                 </span>
               </div>
             );

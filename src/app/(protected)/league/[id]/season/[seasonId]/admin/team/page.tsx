@@ -2,16 +2,39 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, ErrorAlert, Spinner, TeamLogo } from '@/components';
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  ErrorAlert,
+  Spinner,
+  TeamLogo,
+  TeraCaptainBadge,
+} from '@/components';
 import { CreateTeamModal } from '@/components/modals/CreateTeamModal';
 import { PokemonSprite } from '@/components/pokemon/PokemonSprite';
 import { useApiSWR } from '@/hooks';
 import { buildUrlWithQuery } from '@/lib/api';
 import { BASE_ENDPOINTS } from '@/lib/constants';
+import { getEntryPoints, isActiveTeraCaptain, sortTeraTypes } from '@/lib/tera';
 import { formatUserDisplayName } from '@/lib/utils';
 import { useAuthStore } from '@/stores';
 import { useLeagueStore, useIsModerator } from '@/stores/useLeagueStore';
-import type { PaginatedResponse, PokemonInput, SeasonPokemonInput } from '@/types';
+import type {
+  PaginatedResponse,
+  PokemonInput,
+  PokemonTypeInput,
+  SeasonPokemonInput,
+} from '@/types';
+
+interface RosterSprite {
+  pokemon: PokemonInput;
+  /** Set when the row is an active tera captain (and tera is on). */
+  teraTypes: PokemonTypeInput[] | null;
+}
 
 function rosterCountBadge(count: number, min: number, max: number) {
   if (count > max) {
@@ -64,19 +87,22 @@ export default function AdminTeamListPage() {
     useApiSWR<PaginatedResponse<SeasonPokemonInput>>(rosterUrl);
 
   const rosterByTeamId = useMemo(() => {
-    const map = new Map<number, { count: number; points: number; pokemons: PokemonInput[] }>();
+    const map = new Map<number, { count: number; points: number; pokemons: RosterSprite[] }>();
     for (const sp of rosterData?.data ?? []) {
       if (!sp.pokemon) continue;
       for (const spt of sp.seasonPokemonTeams ?? []) {
         const entry = map.get(spt.teamId) ?? { count: 0, points: 0, pokemons: [] };
         entry.count += 1;
-        entry.points += sp.pointValue;
-        entry.pokemons.push(sp.pokemon);
+        entry.points += getEntryPoints(season, sp, spt);
+        entry.pokemons.push({
+          pokemon: sp.pokemon,
+          teraTypes: isActiveTeraCaptain(season, spt) ? (spt.teraTypes ?? []) : null,
+        });
         map.set(spt.teamId, entry);
       }
     }
     return map;
-  }, [rosterData]);
+  }, [rosterData, season]);
 
   const handleCreateSuccess = () => {
     refetchSeason(leagueId, seasonId);
@@ -137,15 +163,29 @@ export default function AdminTeamListPage() {
                     <>
                       {stats.pokemons.length > 0 && (
                         <div className="flex flex-wrap gap-0.5">
-                          {stats.pokemons.map((pkmn) => (
-                            <PokemonSprite
+                          {stats.pokemons.map(({ pokemon: pkmn, teraTypes }) => (
+                            <span
                               key={pkmn.id}
-                              pokemonId={pkmn.id}
-                              spriteUrl={pkmn.spritePngUrl}
-                              name={pkmn.name}
-                              className="h-6 w-6 object-contain"
-                              disableClick
-                            />
+                              className="relative inline-flex"
+                              title={
+                                teraTypes
+                                  ? `${pkmn.name} — Tera Captain (${sortTeraTypes(teraTypes)
+                                      .map((t) => t.name)
+                                      .join(', ')})`
+                                  : undefined
+                              }
+                            >
+                              <PokemonSprite
+                                pokemonId={pkmn.id}
+                                spriteUrl={pkmn.spritePngUrl}
+                                name={pkmn.name}
+                                className="h-6 w-6 object-contain"
+                                disableClick
+                              />
+                              {teraTypes && (
+                                <TeraCaptainBadge className="absolute -right-1 -top-1 [&_svg]:size-2.5" />
+                              )}
+                            </span>
                           ))}
                         </div>
                       )}

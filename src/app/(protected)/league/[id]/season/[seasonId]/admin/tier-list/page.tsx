@@ -12,7 +12,7 @@ import {
   type DragStartEvent,
   type DragEndEvent,
 } from '@dnd-kit/core';
-import { LayoutGrid, Zap } from 'lucide-react';
+import { Gem, LayoutGrid, Zap } from 'lucide-react';
 import {
   Card,
   CardContent,
@@ -32,6 +32,7 @@ import {
   ImportResultsDialog,
   ExportCsvButton,
   RapidPlacementView,
+  TeraTableView,
 } from './_components';
 import { useApiSWR, useMutation } from '@/hooks';
 import { LeagueApi, buildUrlWithQuery } from '@/lib/api';
@@ -82,7 +83,13 @@ export default function AdminTierListPage() {
   );
 
   // View toggle (D-RAPID-02: client-only, not URL-synced; resets to Board on reload)
-  const [view, setView] = useState<'board' | 'rapid'>('board');
+  const [view, setView] = useState<'board' | 'rapid' | 'tera'>('board');
+  const teraEnabled = !!season?.teraEnabled;
+
+  // The Tera tab only exists while tera is on; fall back to the board if it turns off.
+  useEffect(() => {
+    if (!teraEnabled && view === 'tera') setView('board');
+  }, [teraEnabled, view]);
 
   // Rapid Placement's row-scoped in-flight guard. Lifted here (rather than local to
   // RapidPlacementView) because that component unmounts on every Board/Rapid toggle —
@@ -302,7 +309,7 @@ export default function AdminTierListPage() {
       <div className="mb-4 flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Admin Tier List</h1>
         <div className="flex items-center gap-2">
-          <Tabs value={view} onValueChange={(v) => setView(v as 'board' | 'rapid')}>
+          <Tabs value={view} onValueChange={(v) => setView(v as 'board' | 'rapid' | 'tera')}>
             <TabsList>
               <TabsTrigger value="board" className="gap-1.5">
                 <LayoutGrid className="h-4 w-4" />
@@ -312,6 +319,12 @@ export default function AdminTierListPage() {
                 <Zap className="h-4 w-4" />
                 Rapid Placement
               </TabsTrigger>
+              {teraEnabled && (
+                <TabsTrigger value="tera" className="gap-1.5">
+                  <Gem className="h-4 w-4" />
+                  Tera
+                </TabsTrigger>
+              )}
             </TabsList>
           </Tabs>
           {season && (
@@ -384,6 +397,15 @@ export default function AdminTierListPage() {
           deleteMutation={deleteMutation}
           pendingPokemonIds={pendingPokemonIds}
           setPendingPokemonIds={setPendingPokemonIds}
+        />
+      )}
+
+      {spData && view === 'tera' && season && teraEnabled && (
+        <TeraTableView
+          leagueId={leagueId}
+          season={season}
+          spData={spData}
+          setSpData={setSpData}
         />
       )}
 

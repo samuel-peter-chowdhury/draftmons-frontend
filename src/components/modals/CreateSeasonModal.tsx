@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { TypeBadge } from '@/components/pokemon/TypeBadge';
 import {
   Dialog,
   DialogContent,
@@ -15,8 +16,23 @@ import {
 import { useApiSWR, useMutation } from '@/hooks';
 import { LeagueApi } from '@/lib/api';
 import { BASE_ENDPOINTS } from '@/lib/constants';
-import { formatGenerationName } from '@/lib/utils';
-import type { SeasonInput, SeasonOutput, SeasonStatus, GenerationOutput, PaginatedResponse } from '@/types';
+import { cn, formatGenerationName } from '@/lib/utils';
+import { isTeraGeneration, sortTeraTypes } from '@/lib/tera';
+import {
+  TeraCostMode,
+  TeraEligibilityMode,
+  type SeasonInput,
+  type SeasonOutput,
+  type SeasonStatus,
+  type GenerationOutput,
+  type PaginatedResponse,
+  type PokemonTypeInput,
+} from '@/types';
+
+type SeasonForm = Omit<SeasonOutput, 'rules'>;
+
+/** Parses a number input where blank means "no value" (null). */
+const parseNullableNumber = (raw: string): number | null => (raw.trim() === '' ? null : Number(raw));
 
 interface CreateSeasonModalProps {
   open: boolean;
@@ -41,7 +57,13 @@ export function CreateSeasonModal({
 
   const generations = generationsResponse?.data;
 
-  const getDefaultForm = (): Omit<SeasonOutput, 'rules'> => ({
+  // All 19 types (incl. tera-only Stellar) for the banned tera types grid.
+  const { data: typesResponse } = useApiSWR<PaginatedResponse<PokemonTypeInput>>(
+    open ? `${BASE_ENDPOINTS.POKEMON_TYPE_BASE}?includeTeraOnly=true&pageSize=100` : null,
+  );
+  const teraTypes = sortTeraTypes(typesResponse?.data ?? []);
+
+  const getDefaultForm = (): SeasonForm => ({
     name: season?.name || '',
     status: season?.status || ('PRE_DRAFT' as SeasonStatus),
     pointLimit: season?.pointLimit ?? 100,
@@ -51,11 +73,23 @@ export function CreateSeasonModal({
     minRosterSize: season?.minRosterSize ?? 10,
     maxRosterSize: season?.maxRosterSize ?? 12,
     allowMultiTeamPokemon: season?.allowMultiTeamPokemon ?? false,
+    teraEnabled: season?.teraEnabled ?? false,
+    teraEligibilityMode: season?.teraEligibilityMode ?? TeraEligibilityMode.OPEN,
+    teraMaxPointValue: season?.teraMaxPointValue ?? null,
+    teraMaxCaptains: season?.teraMaxCaptains ?? null,
+    teraMaxTypesPerCaptain: season ? season.teraMaxTypesPerCaptain ?? null : 1,
+    teraCostMode: season?.teraCostMode ?? TeraCostMode.NONE,
+    teraCostValue: season?.teraCostValue ?? null,
+    teraExtraTypeCost: season?.teraExtraTypeCost ?? 0,
+    teraBannedTypeIds: season?.teraBannedTypes?.map((t) => t.id) ?? [],
     generationId: season?.generationId ?? 0,
     leagueId,
   });
 
-  const [form, setForm] = useState<Omit<SeasonOutput, 'rules'>>(getDefaultForm());
+  const [form, setForm] = useState<SeasonForm>(getDefaultForm());
+
+  const selectedGeneration = generations?.find((g) => g.id === form.generationId);
+  const showTera = isTeraGeneration(selectedGeneration?.name);
   const [numberOfGamesError, setNumberOfGamesError] = useState<string | null>(null);
 
   // Reset form when modal opens or season changes
@@ -66,7 +100,7 @@ export function CreateSeasonModal({
   }, [open, season]);
 
   const createSeasonMutation = useMutation(
-    (data: Omit<SeasonOutput, 'rules'>) => LeagueApi.createSeason(leagueId, data as SeasonOutput),
+    (data: SeasonForm) => LeagueApi.createSeason(leagueId, data as SeasonOutput),
     {
       onSuccess: () => {
         setForm(getDefaultForm());
@@ -101,6 +135,15 @@ export function CreateSeasonModal({
         minRosterSize: form.minRosterSize,
         maxRosterSize: form.maxRosterSize,
         allowMultiTeamPokemon: form.allowMultiTeamPokemon,
+        teraEnabled: form.teraEnabled,
+        teraEligibilityMode: form.teraEligibilityMode,
+        teraMaxPointValue: form.teraMaxPointValue,
+        teraMaxCaptains: form.teraMaxCaptains,
+        teraMaxTypesPerCaptain: form.teraMaxTypesPerCaptain,
+        teraCostMode: form.teraCostMode,
+        teraCostValue: form.teraCostValue,
+        teraExtraTypeCost: form.teraExtraTypeCost,
+        teraBannedTypeIds: form.teraBannedTypeIds,
         generationId: form.generationId,
       });
     } else {
@@ -152,7 +195,16 @@ export function CreateSeasonModal({
               <Select
                 id="season-generation"
                 value={form.generationId}
-                onChange={(e) => setForm((f) => ({ ...f, generationId: Number(e.target.value) }))}
+                onChange={(e) => {
+                  const generationId = Number(e.target.value);
+                  const generation = generations?.find((g) => g.id === generationId);
+                  // Tera is SV / Nat Dex only: switching away turns it off.
+                  setForm((f) => ({
+                    ...f,
+                    generationId,
+                    teraEnabled: isTeraGeneration(generation?.name) ? f.teraEnabled : false,
+                  }));
+                }}
                 required
                 disabled={mutation.loading || !generations || generations.length === 0}
               >
@@ -290,6 +342,15 @@ export function CreateSeasonModal({
             </Label>
           </div>
 
+          {showTera && (
+            <TeraSettingsSection
+              form={form}
+              setForm={setForm}
+              types={teraTypes}
+              disabled={mutation.loading}
+            />
+          )}
+
           <div className="flex items-center justify-end gap-2">
             <Button
               type="button"
@@ -306,5 +367,197 @@ export function CreateSeasonModal({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+interface TeraSettingsSectionProps {
+  form: SeasonForm;
+  setForm: React.Dispatch<React.SetStateAction<SeasonForm>>;
+  types: PokemonTypeInput[];
+  disabled: boolean;
+}
+
+/** Terastallization (Tera Captain) rules, shown only for SV / Nat Dex seasons. */
+function TeraSettingsSection({ form, setForm, types, disabled }: TeraSettingsSectionProps) {
+  const banned = new Set(form.teraBannedTypeIds ?? []);
+
+  const toggleBanned = (typeId: number) =>
+    setForm((f) => {
+      const current = new Set(f.teraBannedTypeIds ?? []);
+      if (current.has(typeId)) current.delete(typeId);
+      else current.add(typeId);
+      return { ...f, teraBannedTypeIds: Array.from(current) };
+    });
+
+  return (
+    <fieldset className="space-y-3 rounded-lg border border-border/[0.08] p-3">
+      <legend className="px-1 text-sm font-semibold">Terastallization</legend>
+
+      <div className="flex items-center gap-2">
+        <Checkbox
+          id="season-tera-enabled"
+          checked={!!form.teraEnabled}
+          onCheckedChange={(checked) => setForm((f) => ({ ...f, teraEnabled: checked === true }))}
+          disabled={disabled}
+        />
+        <Label htmlFor="season-tera-enabled" className="text-sm font-medium">
+          Enable Tera Captains
+        </Label>
+      </div>
+
+      {form.teraEnabled && (
+        <>
+          <div>
+            <Label htmlFor="season-tera-eligibility-mode">Eligibility</Label>
+            <Select
+              id="season-tera-eligibility-mode"
+              value={form.teraEligibilityMode}
+              onChange={(e) =>
+                setForm((f) => ({
+                  ...f,
+                  teraEligibilityMode: e.target.value as TeraEligibilityMode,
+                }))
+              }
+              disabled={disabled}
+            >
+              <option value={TeraEligibilityMode.OPEN}>Open (any pokemon)</option>
+              <option value={TeraEligibilityMode.MAX_POINTS}>Max points</option>
+              <option value={TeraEligibilityMode.CUSTOM_LIST}>Custom list</option>
+            </Select>
+          </div>
+
+          {form.teraEligibilityMode === TeraEligibilityMode.MAX_POINTS && (
+            <div>
+              <Label htmlFor="season-tera-max-point-value">Max tier that may tera</Label>
+              <Input
+                id="season-tera-max-point-value"
+                type="number"
+                min="1"
+                value={form.teraMaxPointValue ?? ''}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, teraMaxPointValue: parseNullableNumber(e.target.value) }))
+                }
+                required
+                disabled={disabled}
+              />
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="season-tera-max-captains">Max captains per team</Label>
+              <Input
+                id="season-tera-max-captains"
+                type="number"
+                min="1"
+                value={form.teraMaxCaptains ?? ''}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, teraMaxCaptains: parseNullableNumber(e.target.value) }))
+                }
+                placeholder="Unlimited"
+                disabled={disabled}
+              />
+            </div>
+            <div>
+              <Label htmlFor="season-tera-max-types">Max tera types per captain</Label>
+              <Input
+                id="season-tera-max-types"
+                type="number"
+                min="1"
+                value={form.teraMaxTypesPerCaptain ?? ''}
+                onChange={(e) =>
+                  setForm((f) => ({
+                    ...f,
+                    teraMaxTypesPerCaptain: parseNullableNumber(e.target.value),
+                  }))
+                }
+                placeholder="Any"
+                disabled={disabled}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="season-tera-cost-mode">Captain price</Label>
+              <Select
+                id="season-tera-cost-mode"
+                value={form.teraCostMode}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, teraCostMode: e.target.value as TeraCostMode }))
+                }
+                disabled={disabled}
+              >
+                <option value={TeraCostMode.NONE}>Same as base</option>
+                <option value={TeraCostMode.MULTIPLIER}>Multiplier</option>
+                <option value={TeraCostMode.FLAT_ADD}>Flat add</option>
+              </Select>
+            </div>
+            {form.teraCostMode !== TeraCostMode.NONE && (
+              <div>
+                <Label htmlFor="season-tera-cost-value">
+                  {form.teraCostMode === TeraCostMode.MULTIPLIER ? 'Multiplier' : 'Points added'}
+                </Label>
+                <Input
+                  id="season-tera-cost-value"
+                  type="number"
+                  min="0"
+                  step={form.teraCostMode === TeraCostMode.MULTIPLIER ? '0.05' : '1'}
+                  value={form.teraCostValue ?? ''}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, teraCostValue: parseNullableNumber(e.target.value) }))
+                  }
+                  required
+                  disabled={disabled}
+                />
+              </div>
+            )}
+          </div>
+
+          <div>
+            <Label htmlFor="season-tera-extra-type-cost">Extra cost per additional tera type</Label>
+            <Input
+              id="season-tera-extra-type-cost"
+              type="number"
+              min="0"
+              value={form.teraExtraTypeCost ?? 0}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, teraExtraTypeCost: Number(e.target.value) || 0 }))
+              }
+              disabled={disabled}
+            />
+          </div>
+
+          <div>
+            <Label>Banned tera types</Label>
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              {types.map((type) => {
+                const isBanned = banned.has(type.id);
+                return (
+                  <button
+                    key={type.id}
+                    type="button"
+                    onClick={() => toggleBanned(type.id)}
+                    disabled={disabled}
+                    aria-pressed={isBanned}
+                    title={isBanned ? `${type.name}: banned (click to allow)` : `${type.name}: allowed (click to ban)`}
+                    className={cn(
+                      'rounded-full transition-all duration-200',
+                      isBanned && 'opacity-35',
+                    )}
+                  >
+                    <TypeBadge
+                      type={type}
+                      size="sm"
+                      className={isBanned ? 'line-through' : undefined}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </>
+      )}
+    </fieldset>
   );
 }

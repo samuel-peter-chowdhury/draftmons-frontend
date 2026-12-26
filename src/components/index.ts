@@ -31,6 +31,8 @@ export * from './pokemon/PokemonFilterPanel';
 export * from './pokemon/PokemonTable';
 export * from './pokemon/PokemonModal';
 export * from './pokemon/PokemonSprite';
+export * from './pokemon/TypeBadge';
+export * from './pokemon/TeraCaptainBadge';
 export * from './team/TeamLogo';
 export * from './league/LeagueLogo';
 export * from './user/UserAvatar';

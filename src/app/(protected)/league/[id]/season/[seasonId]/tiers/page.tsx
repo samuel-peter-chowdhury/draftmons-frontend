@@ -3,13 +3,15 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import { ArrowRightLeft, ChevronUp, ChevronDown, Maximize2, Minimize2 } from 'lucide-react';
-import { Button, Card, CardContent, ErrorAlert, Spinner } from '@/components';
+import { Button, Card, CardContent, ErrorAlert, Spinner, TeraCaptainBadge } from '@/components';
 import { PokemonSprite } from '@/components/pokemon/PokemonSprite';
 import { PokemonModal } from '@/components/pokemon/PokemonModal';
 import { useApiSWR, usePokemonModal } from '@/hooks';
 import { buildUrlWithQuery } from '@/lib/api';
 import { BASE_ENDPOINTS } from '@/lib/constants';
 import { getStatColor, POKEMON_TYPE_ORDER } from '@/lib/pokemon';
+import { getCaptainPrice, resolveTeraEligibility } from '@/lib/tera';
+import { useLeagueStore } from '@/stores';
 import type { SeasonPokemonInput, PaginatedResponse, PokemonTypeInput } from '@/types';
 
 type ViewMode = 'classic' | 'type';
@@ -50,6 +52,8 @@ export default function TierListPage() {
   const params = useParams<{ id: string; seasonId: string }>();
   const leagueId = Number(params.id);
   const seasonId = Number(params.seasonId);
+  // Season tera rules: eligible pokemon show a gem + their captain price.
+  const season = useLeagueStore((s) => s.season);
 
   const [view, setView] = useState<ViewMode>('classic');
   const [classicSortMap, setClassicSortMap] = useState<Record<string, TierSort>>({});
@@ -319,10 +323,19 @@ export default function TierListPage() {
                                   className={`h-8 w-8 object-contain${isDrafted ? ' grayscale' : ''}`}
                                   onClick={(id) => handleSpriteClick(id, sp.id)}
                                 />
-                                <span
-                                  className={`truncate pr-1 text-xs capitalize${isDrafted ? ' line-through text-muted-foreground' : ''}`}
-                                >
-                                  {pkmn.name}
+                                <span className="flex min-w-0 items-center gap-1 pr-1">
+                                  <span
+                                    className={`truncate text-xs capitalize${isDrafted ? ' line-through text-muted-foreground' : ''}`}
+                                  >
+                                    {pkmn.name}
+                                  </span>
+                                  {season?.teraEnabled && resolveTeraEligibility(season, sp) && (
+                                    <TeraCaptainBadge
+                                      value={getCaptainPrice(season, sp)}
+                                      title="Tera Captain price"
+                                      className="shrink-0 text-[10px]"
+                                    />
+                                  )}
                                 </span>
                                 <span
                                   className={`text-right text-xs font-semibold${isDrafted ? ' opacity-70' : ''}`}

@@ -29,6 +29,7 @@ import { EditRulesModal } from '@/components/modals/EditRulesModal';
 import { useMutation } from '@/hooks';
 import { LeagueApi } from '@/lib/api';
 import { sanitizeHtml } from '@/lib/sanitize';
+import { isTeraGeneration } from '@/lib/tera';
 import { formatGenerationName, formatUserDisplayName } from '@/lib/utils';
 import { useAuthStore } from '@/stores';
 import { useLeagueStore, useIsModerator } from '@/stores/useLeagueStore';
@@ -118,6 +119,9 @@ export default function SeasonDetailPage() {
               <div>Status: {season.status.replace(/_/g, ' ')}</div>
               <div>Point Limit: {season.pointLimit}</div>
               <div>Max Point Value: {season.maxPointValue}</div>
+              {isTeraGeneration(season.generation?.name) && (
+                <div>Tera: {season.teraEnabled ? 'on' : 'off'}</div>
+              )}
               <div>
                 Created:{' '}
                 {new Date(season.createdAt).toLocaleDateString('en-US', {

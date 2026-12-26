@@ -1,4 +1,5 @@
-import type { PokemonInput } from '@/types';
+import { getEntryPoints, isActiveTeraCaptain, type TeraSeasonLike } from '@/lib/tera';
+import type { PokemonInput, PokemonTypeInput, SeasonPokemonTeamInput } from '@/types';
 import type { StatTablePokemon, TypeEffPokemon } from './constants';
 
 /**
@@ -104,4 +105,32 @@ export function sortStatTablePokemon(
     }
     return a.pokemon.name.localeCompare(b.pokemon.name);
   });
+}
+
+/** A drafted roster row that is an active tera captain: what it costs and its tera types. */
+export interface TeraCaptainInfo {
+  entryPoints: number;
+  teraTypes: PokemonTypeInput[];
+}
+
+/**
+ * pokemonId → tera captain info for a drafted team's roster rows. Empty when
+ * no season is given (e.g. /team-build/compare) or the season has tera off,
+ * so callers fall back to base points with no tera UI.
+ */
+export function teraCaptainsByPokemonId(
+  rosterRows: SeasonPokemonTeamInput[] | null | undefined,
+  season: TeraSeasonLike | null | undefined,
+): Map<number, TeraCaptainInfo> {
+  const map = new Map<number, TeraCaptainInfo>();
+  if (!rosterRows || !season?.teraEnabled) return map;
+  for (const row of rosterRows) {
+    const sp = row.seasonPokemon;
+    if (!sp?.pokemon || !isActiveTeraCaptain(season, row)) continue;
+    map.set(sp.pokemon.id, {
+      entryPoints: getEntryPoints(season, sp, row),
+      teraTypes: row.teraTypes ?? [],
+    });
+  }
+  return map;
 }
