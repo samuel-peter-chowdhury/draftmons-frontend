@@ -356,7 +356,7 @@ function CompareContent() {
 
           {/* Speed Tiers */}
           <TabsContent value="speed-tiers">
-            <Card>
+            <Card className="bg-card">
               <CardContent className="pt-6">
                 {!aSelected && !bSelected ? (
                   <NoTeamSelected message="Select at least one side to view speed tiers." />
@@ -390,7 +390,7 @@ function CompareContent() {
 
           {/* Stat Table */}
           <TabsContent value="stat-table">
-            <Card>
+            <Card className="bg-card">
               <CardContent className="pt-6">
                 {!aSelected && !bSelected ? (
                   <NoTeamSelected message="Select at least one side to view base stats." />
@@ -436,7 +436,7 @@ function CompareContent() {
 
           {/* Team Info */}
           <TabsContent value="team-info">
-            <Card>
+            <Card className="bg-card">
               <CardContent className="pt-6">
                 {!aSelected && !bSelected ? (
                   <NoTeamSelected message="Select at least one side to view info." />
@@ -452,7 +452,7 @@ function CompareContent() {
 
           {/* Type Effectiveness */}
           <TabsContent value="type-effectiveness">
-            <Card>
+            <Card className="bg-card">
               <CardContent className="pt-6">
                 {!aSelected && !bSelected ? (
                   <NoTeamSelected message="Select at least one side to view type effectiveness." />
@@ -492,7 +492,7 @@ function CompareContent() {
 
           {/* Special Moves */}
           <TabsContent value="special-moves">
-            <Card>
+            <Card className="bg-card">
               <CardContent className="pt-6">
                 {!aSelected && !bSelected ? (
                   <NoTeamSelected message="Select at least one side to view special moves." />
@@ -515,7 +515,7 @@ function CompareContent() {
 
           {/* Coverage Moves */}
           <TabsContent value="coverage-moves">
-            <Card>
+            <Card className="bg-card">
               <CardContent className="pt-6">
                 {!aSelected && !bSelected ? (
                   <NoTeamSelected message="Select at least one side to view coverage moves." />

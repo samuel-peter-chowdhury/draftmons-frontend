@@ -3,6 +3,7 @@ import {
   getCaptainViolations,
   getEntryPoints,
   getForcedTeraTypeName,
+  getTeraDisplay,
   isTeraGeneration,
   resolveTeraEligibility,
   sortTeraTypes,
@@ -251,5 +252,94 @@ describe('sortTeraTypes', () => {
       'Fairy',
       'Stellar',
     ]);
+  });
+});
+
+describe('getTeraDisplay', () => {
+  const ALL_18 = [
+    'Normal',
+    'Fire',
+    'Water',
+    'Electric',
+    'Grass',
+    'Ice',
+    'Fighting',
+    'Poison',
+    'Ground',
+    'Flying',
+    'Psychic',
+    'Bug',
+    'Rock',
+    'Ghost',
+    'Dragon',
+    'Dark',
+    'Steel',
+    'Fairy',
+  ].map((name, i) => ({ id: i + 1, name }));
+  const names = (d: ReturnType<typeof getTeraDisplay>) =>
+    d.kind === 'icons' ? d.icons.map((t) => t.name) : d.kind;
+
+  it('shows a single type as one icon', () => {
+    expect(getTeraDisplay([T.Fire], [])).toEqual({ kind: 'icons', icons: [T.Fire], overflow: 0 });
+  });
+
+  it('sorts types into the standard order', () => {
+    expect(names(getTeraDisplay([T.Water, T.Fire], []))).toEqual(['Fire', 'Water']);
+  });
+
+  it('shows four types as four icons with no overflow', () => {
+    const d = getTeraDisplay([T.Steel, T.Fire, T.Water, T.Grass], []);
+    expect(d).toEqual({ kind: 'icons', icons: [T.Fire, T.Water, T.Grass, T.Steel], overflow: 0 });
+  });
+
+  it('shows three icons and the overflow count for five types', () => {
+    const d = getTeraDisplay([T.Fire, T.Water, T.Grass, T.Steel, T.Fairy], []);
+    expect(d).toEqual({ kind: 'icons', icons: [T.Fire, T.Water, T.Grass], overflow: 2 });
+  });
+
+  it('overflows 17 types when nothing is banned', () => {
+    const d = getTeraDisplay(ALL_18.slice(0, 17), null);
+    expect(d.kind).toBe('icons');
+    if (d.kind === 'icons') {
+      expect(d.icons.map((t) => t.name)).toEqual(['Normal', 'Fire', 'Water']);
+      expect(d.overflow).toBe(14);
+    }
+  });
+
+  it('collapses all 18 standard types to any', () => {
+    expect(getTeraDisplay(ALL_18, [])).toEqual({ kind: 'any' });
+  });
+
+  it('collapses all 19 types (with Stellar) to any', () => {
+    expect(getTeraDisplay([...ALL_18, T.Stellar], [])).toEqual({ kind: 'any' });
+  });
+
+  it('treats every allowed type as any when the missing one is banned', () => {
+    expect(getTeraDisplay(ALL_18.slice(0, 17), [{ name: 'Fairy' }])).toEqual({ kind: 'any' });
+  });
+
+  it('puts Stellar last', () => {
+    expect(names(getTeraDisplay([T.Stellar, T.Fire], []))).toEqual(['Fire', 'Stellar']);
+  });
+
+  it('compares names case-insensitively for the any check', () => {
+    const mixed = ALL_18.map((t, i) => ({
+      ...t,
+      name: i % 2 === 0 ? t.name.toLowerCase() : t.name.toUpperCase(),
+    }));
+    expect(getTeraDisplay(mixed, [{ name: 'FAIRY' }])).toEqual({ kind: 'any' });
+    expect(getTeraDisplay(ALL_18.slice(0, 17), [{ name: 'fairy' }])).toEqual({ kind: 'any' });
+  });
+
+  it('shows any for an empty, null or undefined list', () => {
+    expect(getTeraDisplay([], [])).toEqual({ kind: 'any' });
+    expect(getTeraDisplay(null, [])).toEqual({ kind: 'any' });
+    expect(getTeraDisplay(undefined, undefined)).toEqual({ kind: 'any' });
+  });
+
+  it('never overflows with a large maxIcons', () => {
+    const d = getTeraDisplay(ALL_18.slice(0, 17), [], 99);
+    expect(d.kind === 'icons' && d.icons.length).toBe(17);
+    expect(d.kind === 'icons' && d.overflow).toBe(0);
   });
 });

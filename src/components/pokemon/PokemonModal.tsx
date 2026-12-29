@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronUp, ChevronDown } from 'lucide-react';
+import { ChevronUp, ChevronDown, Gem } from 'lucide-react';
 import {
   Accordion,
   AccordionContent,
@@ -25,11 +25,15 @@ import {
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
+  TeraTypeIcon,
 } from '@/components';
-import { PokemonApi, LeagueApi } from '@/lib/api';
+import { useApiSWR } from '@/hooks';
+import { PokemonApi, LeagueApi, buildUrlWithQuery } from '@/lib/api';
+import { BASE_ENDPOINTS } from '@/lib/constants';
 import { getStatColor, calculateSpeedTiers, groupMovesBySpecialCategory } from '@/lib/pokemon';
+import { getTeraDisplay, isActiveTeraCaptain, sortTeraTypes } from '@/lib/tera';
 import { capitalizeFirst } from '@/lib/utils';
-import type { PokemonInput, MoveInput, SeasonPokemonInput } from '@/types';
+import type { PokemonInput, MoveInput, SeasonInput, SeasonPokemonInput } from '@/types';
 
 type MoveSortKey =
   | 'name'
@@ -222,6 +226,18 @@ export function PokemonModal({
       cancelled = true;
     };
   }, [open, pokemonId, leagueId, seasonPokemonId]);
+
+  // Season tera rules (enabled + bans): the season-pokemon response's `season`
+  // lacks the bans. Same URL the season pages fetch, so usually an SWR cache hit.
+  const teraSeasonUrl =
+    seasonPokemon && leagueId
+      ? buildUrlWithQuery(
+          BASE_ENDPOINTS.LEAGUE_BASE,
+          [leagueId, 'season', seasonPokemon.seasonId],
+          { full: true },
+        )
+      : null;
+  const { data: teraSeason } = useApiSWR<SeasonInput>(teraSeasonUrl);
 
   const handleOpenChange = useCallback(
     (newOpen: boolean) => {
@@ -432,12 +448,43 @@ export function PokemonModal({
                   seasonPokemon.seasonPokemonTeams.length > 0 && (
                     <div className="min-w-0 flex-1">
                       <span className="text-xs font-medium text-muted-foreground">Drafted By</span>
-                      <p className="text-sm">
+                      <div className="space-y-1">
                         {seasonPokemon.seasonPokemonTeams
                           .filter((spt) => spt.team)
-                          .map((spt) => spt.team!.name)
-                          .join(', ')}
-                      </p>
+                          .map((spt) => {
+                            // One line per team: a captain's tera types follow its name.
+                            const display = isActiveTeraCaptain(teraSeason, spt)
+                              ? getTeraDisplay(spt.teraTypes, teraSeason?.teraBannedTypes)
+                              : null;
+                            return (
+                              <div
+                                key={spt.id}
+                                className="flex flex-wrap items-center gap-x-2 gap-y-1"
+                              >
+                                <span className="text-sm">{spt.team!.name}</span>
+                                {display?.kind === 'any' && (
+                                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-sky-300">
+                                    <Gem className="size-4" aria-hidden />
+                                    Any type
+                                  </span>
+                                )}
+                                {display?.kind === 'icons' && (
+                                  <span className="inline-flex flex-wrap items-center gap-1">
+                                    {/* Every type, not the sprite overlay's capped set. */}
+                                    {sortTeraTypes(spt.teraTypes ?? []).map((type) => (
+                                      <TeraTypeIcon
+                                        key={type.id ?? type.name}
+                                        type={type}
+                                        size={20}
+                                        title={type.name}
+                                      />
+                                    ))}
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })}
+                      </div>
                     </div>
                   )}
               </div>

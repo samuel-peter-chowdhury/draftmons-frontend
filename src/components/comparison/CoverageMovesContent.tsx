@@ -4,7 +4,7 @@ import { POKEMON_TYPE_ORDER } from '@/lib/pokemon';
 import { MoveCategory } from '@/types';
 import type { PokemonInput } from '@/types';
 import type { CoverageRow } from './constants';
-import { MoveSpritesRow } from './MoveSpritesRow';
+import { MoveSpritesRow, type MoveTeraOverlay } from './MoveSpritesRow';
 
 export const CoverageMovesContent = memo(function CoverageMovesContent({
   teamAName,
@@ -16,6 +16,7 @@ export const CoverageMovesContent = memo(function CoverageMovesContent({
   loading,
   error,
   onSpriteClick,
+  tera,
 }: {
   teamAName: string;
   teamBName: string;
@@ -26,6 +27,8 @@ export const CoverageMovesContent = memo(function CoverageMovesContent({
   loading: boolean;
   error: string | null;
   onSpriteClick: (pokemonId: number) => void;
+  /** Both sides' tera captains, for the sprite overlay. */
+  tera?: MoveTeraOverlay;
 }) {
   const rows = useMemo<CoverageRow[]>(() => {
     // Build map: typeName -> { typeColor, teamAPokemon set, teamBPokemon set }
@@ -140,6 +143,7 @@ export const CoverageMovesContent = memo(function CoverageMovesContent({
           teamASelected={teamASelected}
           teamBSelected={teamBSelected}
           onSpriteClick={onSpriteClick}
+          tera={tera}
           badge={
             <Badge
               className="whitespace-nowrap capitalize"
