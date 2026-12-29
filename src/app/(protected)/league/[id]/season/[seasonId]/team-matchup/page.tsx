@@ -246,6 +246,12 @@ function TeamMatchupContent() {
     [teamB.rosterData, season],
   );
 
+  const bannedTeraTypes = season?.teraBannedTypes ?? null;
+  const moveTera = useMemo(
+    () => ({ a: teraCaptainsA, b: teraCaptainsB, bannedTypes: bannedTeraTypes }),
+    [teraCaptainsA, teraCaptainsB, bannedTeraTypes],
+  );
+
   // Fetch moves for all selected team Pokemon
   const allPokemonIds = useMemo(() => {
     const ids = [...teamA.rawPokemon, ...teamB.rawPokemon].map((p) => p.id);
@@ -493,7 +499,7 @@ function TeamMatchupContent() {
 
             {/* Speed Tiers tab */}
             <TabsContent value="speed-tiers">
-              <Card>
+              <Card className="bg-card">
                 <CardContent className="pt-6">
                   {!teamAId && !teamBId ? (
                     <NoTeamSelected message="Select at least one team to view speed tiers." />
@@ -507,6 +513,8 @@ function TeamMatchupContent() {
                           error={teamA.rosterError}
                           onSpriteClick={handleSpriteClick}
                           onOpenCalculator={(pokemonId) => speedCalc.open('a', pokemonId)}
+                          teraCaptains={teraCaptainsA}
+                          bannedTeraTypes={bannedTeraTypes}
                         />
                       )}
                       {teamBId && (
@@ -517,6 +525,8 @@ function TeamMatchupContent() {
                           error={teamB.rosterError}
                           onSpriteClick={handleSpriteClick}
                           onOpenCalculator={(pokemonId) => speedCalc.open('b', pokemonId)}
+                          teraCaptains={teraCaptainsB}
+                          bannedTeraTypes={bannedTeraTypes}
                         />
                       )}
                     </div>
@@ -527,7 +537,7 @@ function TeamMatchupContent() {
 
             {/* Stat Table tab */}
             <TabsContent value="stat-table">
-              <Card>
+              <Card className="bg-card">
                 <CardContent className="pt-6">
                   {!teamAId && !teamBId ? (
                     <NoTeamSelected message="Select at least one team to view base stats." />
@@ -548,6 +558,7 @@ function TeamMatchupContent() {
                           onResetSelection={selectionA.resetSelection}
                           isDefaultSelection={selectionA.isDefaultSelection}
                           teraCaptains={teraCaptainsA}
+                          bannedTeraTypes={bannedTeraTypes}
                         />
                       )}
                       {teamBId && (
@@ -565,6 +576,7 @@ function TeamMatchupContent() {
                           onResetSelection={selectionB.resetSelection}
                           isDefaultSelection={selectionB.isDefaultSelection}
                           teraCaptains={teraCaptainsB}
+                          bannedTeraTypes={bannedTeraTypes}
                         />
                       )}
                     </div>
@@ -575,7 +587,7 @@ function TeamMatchupContent() {
 
             {/* Team Info tab */}
             <TabsContent value="team-info">
-              <Card>
+              <Card className="bg-card">
                 <CardContent className="pt-6">
                   {!teamAId && !teamBId ? (
                     <NoTeamSelected message="Select at least one team to view team info." />
@@ -591,6 +603,8 @@ function TeamMatchupContent() {
                           loading={teamA.fullLoading || teamA.statsLoading}
                           error={teamA.fullError || teamA.statsError}
                           onSpriteClick={handleSpriteClick}
+                          teraCaptains={teraCaptainsA}
+                          bannedTeraTypes={bannedTeraTypes}
                         />
                       )}
                       {teamBId && (
@@ -603,6 +617,8 @@ function TeamMatchupContent() {
                           loading={teamB.fullLoading || teamB.statsLoading}
                           error={teamB.fullError || teamB.statsError}
                           onSpriteClick={handleSpriteClick}
+                          teraCaptains={teraCaptainsB}
+                          bannedTeraTypes={bannedTeraTypes}
                         />
                       )}
                     </div>
@@ -613,7 +629,7 @@ function TeamMatchupContent() {
 
             {/* Type Effectiveness tab */}
             <TabsContent value="type-effectiveness">
-              <Card>
+              <Card className="bg-card">
                 <CardContent className="pt-6">
                   {!teamAId && !teamBId ? (
                     <NoTeamSelected message="Select at least one team to view type effectiveness." />
@@ -630,6 +646,8 @@ function TeamMatchupContent() {
                           onToggleSelected={selectionA.toggleSelected}
                           onResetSelection={selectionA.resetSelection}
                           isDefaultSelection={selectionA.isDefaultSelection}
+                          teraCaptains={teraCaptainsA}
+                          bannedTeraTypes={bannedTeraTypes}
                         />
                       )}
                       {teamBId && (
@@ -643,6 +661,8 @@ function TeamMatchupContent() {
                           onToggleSelected={selectionB.toggleSelected}
                           onResetSelection={selectionB.resetSelection}
                           isDefaultSelection={selectionB.isDefaultSelection}
+                          teraCaptains={teraCaptainsB}
+                          bannedTeraTypes={bannedTeraTypes}
                         />
                       )}
                     </div>
@@ -653,7 +673,7 @@ function TeamMatchupContent() {
 
             {/* Special Moves tab */}
             <TabsContent value="special-moves">
-              <Card>
+              <Card className="bg-card">
                 <CardContent className="pt-6">
                   {!teamAId && !teamBId ? (
                     <NoTeamSelected message="Select at least one team to view special moves." />
@@ -668,6 +688,7 @@ function TeamMatchupContent() {
                       loading={teamA.rosterLoading || teamB.rosterLoading || movesLoading}
                       error={teamA.rosterError || teamB.rosterError || movesError}
                       onSpriteClick={handleSpriteClick}
+                      tera={moveTera}
                     />
                   )}
                 </CardContent>
@@ -676,7 +697,7 @@ function TeamMatchupContent() {
 
             {/* Coverage Moves tab */}
             <TabsContent value="coverage-moves">
-              <Card>
+              <Card className="bg-card">
                 <CardContent className="pt-6">
                   {!teamAId && !teamBId ? (
                     <NoTeamSelected message="Select at least one team to view coverage moves." />
@@ -691,6 +712,7 @@ function TeamMatchupContent() {
                       loading={teamA.rosterLoading || teamB.rosterLoading || movesLoading}
                       error={teamA.rosterError || teamB.rosterError || movesError}
                       onSpriteClick={handleSpriteClick}
+                      tera={moveTera}
                     />
                   )}
                 </CardContent>

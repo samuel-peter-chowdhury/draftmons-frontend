@@ -1,6 +1,15 @@
 import { memo } from 'react';
 import { PokemonSprite } from '@/components/pokemon/PokemonSprite';
+import { TeraSpriteOverlay } from '@/components/pokemon/TeraSpriteOverlay';
 import type { PokemonInput } from '@/types';
+import type { TeraCaptainInfo } from './derive';
+
+/** Both sides' tera captains plus season bans, for the sprite overlay. */
+export interface MoveTeraOverlay {
+  a?: Map<number, TeraCaptainInfo>;
+  b?: Map<number, TeraCaptainInfo>;
+  bannedTypes?: { name: string }[] | null;
+}
 
 export const MoveSpritesRow = memo(function MoveSpritesRow({
   teamAPokemon,
@@ -9,6 +18,7 @@ export const MoveSpritesRow = memo(function MoveSpritesRow({
   teamBSelected,
   onSpriteClick,
   badge,
+  tera,
 }: {
   teamAPokemon: PokemonInput[];
   teamBPokemon: PokemonInput[];
@@ -16,6 +26,7 @@ export const MoveSpritesRow = memo(function MoveSpritesRow({
   teamBSelected: boolean;
   onSpriteClick: (pokemonId: number) => void;
   badge: React.ReactNode;
+  tera?: MoveTeraOverlay;
 }) {
   return (
     <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-3 rounded-md px-2 py-1 transition-colors hover:bg-secondary/30">
@@ -24,14 +35,19 @@ export const MoveSpritesRow = memo(function MoveSpritesRow({
         {teamASelected ? (
           teamAPokemon.length > 0 ? (
             teamAPokemon.map((pkmn) => (
-              <PokemonSprite
+              <TeraSpriteOverlay
                 key={pkmn.id}
-                pokemonId={pkmn.id}
-                spriteUrl={pkmn.spritePngUrl}
-                name={pkmn.name}
-                className="h-7 w-7 object-contain"
-                onClick={onSpriteClick}
-              />
+                teraTypes={tera?.a?.get(pkmn.id)?.teraTypes ?? null}
+                bannedTypes={tera?.bannedTypes}
+              >
+                <PokemonSprite
+                  pokemonId={pkmn.id}
+                  spriteUrl={pkmn.spritePngUrl}
+                  name={pkmn.name}
+                  className="h-7 w-7 object-contain"
+                  onClick={onSpriteClick}
+                />
+              </TeraSpriteOverlay>
             ))
           ) : (
             <span className="text-xs text-muted-foreground">&mdash;</span>
@@ -49,14 +65,19 @@ export const MoveSpritesRow = memo(function MoveSpritesRow({
         {teamBSelected ? (
           teamBPokemon.length > 0 ? (
             teamBPokemon.map((pkmn) => (
-              <PokemonSprite
+              <TeraSpriteOverlay
                 key={pkmn.id}
-                pokemonId={pkmn.id}
-                spriteUrl={pkmn.spritePngUrl}
-                name={pkmn.name}
-                className="h-7 w-7 object-contain"
-                onClick={onSpriteClick}
-              />
+                teraTypes={tera?.b?.get(pkmn.id)?.teraTypes ?? null}
+                bannedTypes={tera?.bannedTypes}
+              >
+                <PokemonSprite
+                  pokemonId={pkmn.id}
+                  spriteUrl={pkmn.spritePngUrl}
+                  name={pkmn.name}
+                  className="h-7 w-7 object-contain"
+                  onClick={onSpriteClick}
+                />
+              </TeraSpriteOverlay>
             ))
           ) : (
             <span className="text-xs text-muted-foreground">&mdash;</span>

@@ -14,7 +14,7 @@ import { BASE_ENDPOINTS } from '@/lib/constants';
 import { capitalizeFirst } from '@/lib/utils';
 import type { PaginatedResponse, PokemonInput, SpecialMoveCategoryInput } from '@/types';
 import type { SpecialMoveGroup, SpecialMoveRow } from './constants';
-import { MoveSpritesRow } from './MoveSpritesRow';
+import { MoveSpritesRow, type MoveTeraOverlay } from './MoveSpritesRow';
 
 export const SpecialMovesContent = memo(function SpecialMovesContent({
   teamAName,
@@ -26,6 +26,7 @@ export const SpecialMovesContent = memo(function SpecialMovesContent({
   loading,
   error,
   onSpriteClick,
+  tera,
 }: {
   teamAName: string;
   teamBName: string;
@@ -36,6 +37,8 @@ export const SpecialMovesContent = memo(function SpecialMovesContent({
   loading: boolean;
   error: string | null;
   onSpriteClick: (pokemonId: number) => void;
+  /** Both sides' tera captains, for the sprite overlay. */
+  tera?: MoveTeraOverlay;
 }) {
   const categoriesUrl = useMemo(
     () =>
@@ -153,6 +156,7 @@ export const SpecialMovesContent = memo(function SpecialMovesContent({
                   teamASelected={teamASelected}
                   teamBSelected={teamBSelected}
                   onSpriteClick={onSpriteClick}
+                  tera={tera}
                   badge={<span className="text-xs text-muted-foreground">&mdash;</span>}
                 />
               )}
@@ -165,6 +169,7 @@ export const SpecialMovesContent = memo(function SpecialMovesContent({
                   teamASelected={teamASelected}
                   teamBSelected={teamBSelected}
                   onSpriteClick={onSpriteClick}
+                  tera={tera}
                   badge={
                     <Tooltip>
                       <TooltipTrigger asChild>

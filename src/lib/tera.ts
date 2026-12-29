@@ -206,3 +206,35 @@ export function sortTeraTypes<T extends { name: string }>(types: T[]): T[] {
   };
   return [...types].sort((a, b) => rank(a) - rank(b));
 }
+
+/** How a captain's tera types render on a sprite (corners) or in the modal. */
+export type TeraDisplay<T> = { kind: 'any' } | { kind: 'icons'; icons: T[]; overflow: number };
+
+/**
+ * Collapse a captain's tera types to what fits on a sprite. `any` (the Gem)
+ * when the captain has every standard type the season allows (Stellar never
+ * required) or — defensively, the API forbids it — no types at all. Otherwise
+ * up to `maxIcons` types in standard order; when more remain, the last slot is
+ * given to a "+N" marker instead.
+ */
+export function getTeraDisplay<T extends { name: string }>(
+  types: T[] | null | undefined,
+  bannedTypes: { name: string }[] | null | undefined,
+  maxIcons = 4,
+): TeraDisplay<T> {
+  const list = types ?? [];
+  if (list.length === 0) return { kind: 'any' };
+
+  const banned = new Set((bannedTypes ?? []).map((t) => t.name.toLowerCase()));
+  const have = new Set(list.map((t) => t.name.toLowerCase()));
+  const allowed = POKEMON_TYPE_ORDER.filter((name) => !banned.has(name));
+  if (allowed.length > 0 && allowed.every((name) => have.has(name))) return { kind: 'any' };
+
+  const sorted = sortTeraTypes(list);
+  if (sorted.length <= maxIcons) return { kind: 'icons', icons: sorted, overflow: 0 };
+  return {
+    kind: 'icons',
+    icons: sorted.slice(0, maxIcons - 1),
+    overflow: sorted.length - (maxIcons - 1),
+  };
+}

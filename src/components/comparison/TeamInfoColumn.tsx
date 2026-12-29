@@ -3,6 +3,7 @@
 import { memo, useMemo } from 'react';
 import { ErrorAlert, Spinner, TeamLogo } from '@/components';
 import { PokemonSprite } from '@/components/pokemon/PokemonSprite';
+import { TeraSpriteOverlay } from '@/components/pokemon/TeraSpriteOverlay';
 import { ExternalLink } from 'lucide-react';
 import { computePokemonStatRows, computeTeamRecord } from '@/lib/teamStats';
 import { formatUserDisplayName } from '@/lib/utils';
@@ -14,6 +15,7 @@ import type {
   GameStatInput,
 } from '@/types';
 import { CopyableField } from './CopyableField';
+import type { TeraCaptainInfo } from './derive';
 
 type TeamInfoColumnProps =
   | {
@@ -25,6 +27,8 @@ type TeamInfoColumnProps =
       loading: boolean;
       error: string | null;
       onSpriteClick: (pokemonId: number) => void;
+      teraCaptains?: Map<number, TeraCaptainInfo>;
+      bannedTeraTypes?: { name: string }[] | null;
     }
   | {
       mode: 'teamBuild';
@@ -67,6 +71,8 @@ export const TeamInfoColumn = memo(function TeamInfoColumn(props: TeamInfoColumn
       gameStats={props.gameStats}
       seasonTeams={props.seasonTeams}
       onSpriteClick={props.onSpriteClick}
+      teraCaptains={props.teraCaptains}
+      bannedTeraTypes={props.bannedTeraTypes}
     />
   );
 });
@@ -91,7 +97,9 @@ function TeamBuildInfo({
   return (
     <div className="flex-1 space-y-4 overflow-x-auto">
       <div>
-        <h3 className="text-sm font-semibold">{teamBuild.name}</h3>
+        <h3 className="line-clamp-2 min-h-10 text-sm font-semibold sm:line-clamp-none sm:min-h-0">
+          {teamBuild.name}
+        </h3>
         <p className="text-xs text-muted-foreground">{teamBuild.season?.name ?? 'Standalone'}</p>
       </div>
 
@@ -125,12 +133,16 @@ function TeamInfo({
   gameStats,
   seasonTeams,
   onSpriteClick,
+  teraCaptains,
+  bannedTeraTypes,
 }: {
   team: TeamInput | null;
   teamPokemon: SeasonPokemonTeamInput[];
   gameStats: GameStatInput[];
   seasonTeams: TeamInput[];
   onSpriteClick: (pokemonId: number) => void;
+  teraCaptains?: Map<number, TeraCaptainInfo>;
+  bannedTeraTypes?: { name: string }[] | null;
 }) {
   const roster = useMemo(
     () =>
@@ -210,9 +222,12 @@ function TeamInfo({
     <div className="flex-1 space-y-4 overflow-x-auto">
       {/* Team Header */}
       <div>
-        <div className="flex items-center gap-2">
+        {/* Below `sm` the row reserves two lines (40px) so a wrapped name on one
+            side can't push that side's content below the other's; the logo stays
+            centred on the text. */}
+        <div className="flex min-h-10 items-center gap-2 sm:min-h-0">
           <TeamLogo logoUrl={team.logoUrl} name={team.name} className="h-7 w-7" />
-          <h3 className="text-sm font-semibold">{team.name}</h3>
+          <h3 className="line-clamp-2 text-sm font-semibold sm:line-clamp-none">{team.name}</h3>
         </div>
         <p className="text-xs text-muted-foreground">
           {formatUserDisplayName(team.user, 'Unclaimed')}
@@ -240,15 +255,22 @@ function TeamInfo({
             {killLeaders.map((leader, index) => (
               <div key={leader.pokemon.id} className="flex items-center gap-1.5">
                 <span className="text-xs font-semibold text-muted-foreground">{index + 1}</span>
-                <PokemonSprite
-                  pokemonId={leader.pokemon.id}
-                  spriteUrl={leader.pokemon.spritePngUrl}
-                  name={leader.pokemon.name}
-                  className="h-8 w-8 object-contain"
-                  onClick={onSpriteClick}
-                />
+                <TeraSpriteOverlay
+                  teraTypes={teraCaptains?.get(leader.pokemon.id)?.teraTypes ?? null}
+                  bannedTypes={bannedTeraTypes}
+                >
+                  <PokemonSprite
+                    pokemonId={leader.pokemon.id}
+                    spriteUrl={leader.pokemon.spritePngUrl}
+                    name={leader.pokemon.name}
+                    className="h-8 w-8 object-contain"
+                    onClick={onSpriteClick}
+                  />
+                </TeraSpriteOverlay>
                 <div>
-                  <p className="text-xs font-medium capitalize">{leader.pokemon.name}</p>
+                  <p className="hidden text-xs font-medium capitalize sm:block">
+                    {leader.pokemon.name}
+                  </p>
                   <p className="text-[11px] text-muted-foreground">{leader.totalKills} kills</p>
                 </div>
               </div>
