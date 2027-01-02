@@ -9,6 +9,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  DraftmonsLogo,
   Spinner,
 } from '@/components';
 import { addToast } from '@/hooks';
@@ -75,8 +76,9 @@ export default function LandingPage() {
       />
       <div className="relative z-10">
         <Card className="w-full max-w-md">
-          <CardHeader>
-            <CardTitle>Welcome to Draftmons</CardTitle>
+          <CardHeader className="space-y-3">
+            <DraftmonsLogo className="mx-auto size-[72px]" />
+            <CardTitle className="text-center">Welcome to Draftmons</CardTitle>
           </CardHeader>
           <CardContent>
             {loading ? (

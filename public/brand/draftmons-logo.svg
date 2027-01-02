@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" width="640" height="640">
+  <!-- Canonical Draftmons logo. The same path data is inlined in src/components/brand/DraftmonsLogo.tsx; keep them in sync, then rerun scripts/generate-brand-assets.mjs. -->
+  <title>Draftmons</title>
+  <desc>Mirrored amber and off-white D emblem with a left-pointing spike. Transparent background.</desc>
+  <defs>
+    <path id="draftmons-half" d="M150.669441634289 93.5 H398.628874721127 A226.5 226.5 0 0 1 624.330558365711 301 L495.27901698693 301 A98.5 98.5 0 0 0 324.153069809252 255.53602182049 A10 10 0 0 1 317.349888969411 258.96270001685 L188.669441634289 268.742414014319 V173.5 C188.669441634289 139.5 174.669441634289 119.5 150.669441634289 93.5 Z"/>
+  </defs>
+  <use href="#draftmons-half" fill="#F59E0B"/>
+  <use href="#draftmons-half" fill="#FAFAFA" transform="translate(0 640) scale(1 -1)"/>
+  <path fill="#FAFAFA" d="M15.669441634289 320 L320.22958438361 296.853429151052 A48 48 0 0 0 352.884852414848 280.405373808524 A60.5 60.5 0 1 1 352.884852414848 359.594626191476 A48 48 0 0 0 320.22958438361 343.146570848948 Z"/>
+</svg>

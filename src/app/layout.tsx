@@ -1,6 +1,7 @@
 import '@/app/globals.css';
 import type { Metadata, Viewport } from 'next';
 import { Inter, Space_Grotesk, JetBrains_Mono } from 'next/font/google';
+import { CLIENT_URL } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
@@ -8,6 +9,7 @@ const spaceGrotesk = Space_Grotesk({ subsets: ['latin'], variable: '--font-space
 const jetbrainsMono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains-mono' });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(CLIENT_URL),
   title: {
     default: 'Draftmons',
     template: '%s | Draftmons',
@@ -19,7 +21,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    url: 'https://draftmons.com',
+    url: '/',
     title: 'Draftmons',
     description: 'Draftmons - Your Pokemon Draft League Management Platform',
     siteName: 'Draftmons',
@@ -40,7 +42,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   userScalable: true,
-  themeColor: '#000000',
+  themeColor: '#0A0A0F',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
