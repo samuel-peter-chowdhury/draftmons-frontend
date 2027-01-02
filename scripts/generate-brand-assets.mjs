@@ -45,7 +45,8 @@ const ROOT_ATTRS = 'viewBox="0 0 640 640" width="640" height="640"';
 if (!SOURCE.includes(ROOT_ATTRS)) throw new Error(`draftmons-logo.svg: expected ${ROOT_ATTRS}`);
 
 // The drawn shape only covers part of the 640x640 viewBox; crop to it so sizes and padding are
-// measured on the visible emblem rather than on empty margin.
+// measured on the visible emblem rather than on empty margin. Hand-measured from the current
+// path outline: if the logo's shape changes, update CROP too, or the outputs clip or go off-centre.
 const CROP = { x: 15.669441634289, y: 93.5, w: 608.661116731422, h: 453 };
 const ASPECT = CROP.h / CROP.w;
 
