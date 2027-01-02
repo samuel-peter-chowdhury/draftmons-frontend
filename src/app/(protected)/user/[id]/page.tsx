@@ -293,7 +293,11 @@ function ConnectedAccountRow({
       {linked ? (
         <>
           {detail && <span>{detail}</span>}
-          <Badge className="border-transparent bg-[#5865F2]/20 text-[#5865F2]">Linked</Badge>
+          {provider === 'discord' ? (
+            <Badge className="border-transparent bg-[#5865F2]/20 text-[#5865F2]">Linked</Badge>
+          ) : (
+            <Badge variant="secondary">Linked</Badge>
+          )}
           {canUnlink ? (
             <AlertDialog>
               <AlertDialogTrigger asChild>

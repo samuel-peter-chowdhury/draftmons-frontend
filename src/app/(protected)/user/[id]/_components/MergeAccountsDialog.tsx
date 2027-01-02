@@ -114,7 +114,12 @@ export function MergeAccountsDialog({ open, onOpenChange, onMerged }: MergeAccou
     : '';
 
   return (
-    <AlertDialog open={open} onOpenChange={(next) => !next && handleCancel()}>
+    <AlertDialog
+      open={open}
+      // Escape must not cancel while the merge request is in flight: it would
+      // report a cancel for a merge that still completes.
+      onOpenChange={(next) => !next && !mergeMutation.loading && handleCancel()}
+    >
       <AlertDialogContent className="max-h-[85vh] overflow-y-auto">
         <AlertDialogHeader>
           <AlertDialogTitle>Merge accounts?</AlertDialogTitle>
