@@ -1,4 +1,5 @@
 export * from './ability.type';
+export * from './account-merge.type';
 export * from './auth.type';
 export * from './game.type';
 export * from './gameStat.type';

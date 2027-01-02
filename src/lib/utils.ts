@@ -34,7 +34,10 @@ export function formatSeasonStatus(status: SeasonStatus): string {
  * formatGenerationName("gen_9") // Returns "Gen 9"
  */
 export function formatUserDisplayName(
-  user: { firstName?: string | null; lastName?: string | null; email?: string } | null | undefined,
+  user:
+    | { firstName?: string | null; lastName?: string | null; email?: string | null }
+    | null
+    | undefined,
   fallback = 'Unknown User',
 ): string {
   if (!user) return fallback;

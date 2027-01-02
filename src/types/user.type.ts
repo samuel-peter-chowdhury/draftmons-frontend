@@ -5,11 +5,12 @@ import { TeamInput } from './team.type';
 export interface UserInput extends BaseInput {
   firstName: string;
   lastName: string;
-  email: string;
+  email: string | null;
   isAdmin: boolean;
   googleId: string;
   discordId: string | null;
   hasDiscordLinked: boolean;
+  hasGoogleLinked: boolean;
   showdownUsername: string;
   discordUsername: string;
   timezone: string;
@@ -21,11 +22,12 @@ export interface UserInput extends BaseInput {
 export interface UserOutput extends BaseOutput {
   firstName?: string;
   lastName?: string;
-  email?: string;
+  email?: string | null;
   isAdmin: boolean;
   googleId?: string;
   discordId?: string | null;
   hasDiscordLinked?: boolean;
+  hasGoogleLinked?: boolean;
   showdownUsername?: string;
   discordUsername?: string;
   timezone?: string;
