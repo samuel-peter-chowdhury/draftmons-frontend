@@ -1,7 +1,9 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Home, LogOut, Menu } from 'lucide-react';
+import { DraftmonsLogo } from '@/components/brand';
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from '@/components/user/UserAvatar';
 import { useAuthStore, useUiStore } from '@/stores';
@@ -41,7 +43,13 @@ export default function Header() {
             <Home className="h-5 w-5" />
           </Button>
         </div>
-        <div className="font-display text-base font-semibold tracking-tight">Draftmons</div>
+        <Link
+          href="/home"
+          className="flex items-center gap-2 font-display text-base font-semibold tracking-tight transition-opacity hover:opacity-80"
+        >
+          <DraftmonsLogo className="size-6" />
+          Draftmons
+        </Link>
         <div className="flex items-center gap-2">
           <Button
             variant="ghost"

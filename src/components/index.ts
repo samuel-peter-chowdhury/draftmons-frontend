@@ -21,6 +21,7 @@ export * from './ui/rich-text-editor';
 export * from './ui/tabs';
 export * from './ui/tooltip';
 export * from './ui/table';
+export * from './brand';
 export { default as Spinner } from './feedback/Spinner';
 export { default as ErrorAlert } from './feedback/ErrorAlert';
 export { default as AuthProvider } from './layout/AuthProvider';
